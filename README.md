@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Simple Finance 💰
 
-## Getting Started
+A modern, powerful, and intuitive personal finance management application built with Next.js, Firebase, and Gemini AI.
 
-First, run the development server:
+## 🌟 Key Features
+
+### 🤖 Gemini AI Intelligence
+*   **Smart Categorization**: Automatically assigns categories to transactions using AI.
+*   **Merchant Cleanup**: Cleans messy bank statement descriptions into human-readable merchant names.
+*   **Monthly Insights**: Generates personalized spending analysis and financial tips.
+*   **CSV Import Assistant**: Helps auto-categorize bulk transaction uploads.
+
+### 📊 Advanced Finance Management
+*   **Transfer Matching (G3)**: Automatically detects and links transfers across different accounts (e.g., Checking to Savings).
+*   **Net Worth History (G4)**: Visualizes your total wealth over time with interactive area charts and period-over-period growth statistics.
+*   **Multi-Account Support**: Track balances across multiple banks and credit cards.
+*   **Budgeting**: Set and monitor monthly spending limits for different categories.
+
+### ⚡ Technical Excellence
+*   **Real-time Updates**: Powered by Google Firebase for instant data synchronization.
+*   **Modern UI/UX**: Built with Tailwind CSS and Radix UI primitives for a premium, accessible experience.
+*   **Fully Responsive**: Works seamlessly on desktop, tablet, and mobile.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Framework**: [Next.js 15 (App Router)](https://nextjs.org/)
+- **Database**: [Google Firestore](https://firebase.google.com/products/firestore)
+- **Auth**: [Firebase Authentication (Google Sign-In)](https://firebase.google.com/products/auth)
+- **AI**: [Google Gemini 1.5 Flash](https://aistudio.google.com/)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
+- **Charts**: [Recharts](https://recharts.org/)
+- **Icons**: [Lucide React](https://lucide.dev/)
+
+---
+
+## 🚀 Getting Started
+
+### 1. Clone the repository
+```bash
+git clone <repository-url>
+cd simple-finance
+```
+
+### 2. Install dependencies
+```bash
+npm install
+```
+
+### 3. Environment Setup
+Create a `.env.local` file in the root directory (use `.env.local.example` as a template):
 
 ```bash
+# Firebase Configuration
+NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
+
+# Gemini AI Configuration
+NEXT_PUBLIC_GEMINI_API_KEY=your_gemini_api_key
+```
+
+### 4. Firebase Console Setup
+1.  **Authentication**: Enable **Google Sign-In** in the Firebase Console.
+2.  **Firestore**: Create a database in **Native Mode**.
+3.  **Indexes**: Create composite indexes for the `transactions` collection:
+    *   `accountId` (ASC) + `date` (DESC)
+    *   `categoryId` (ASC) + `date` (DESC)
+
+### 5. Run the development server
+```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 📂 Documentation
 
-## Learn More
+For deeper dives into specific features, check out:
+- [Gemini AI Service Guide](./GEMINI_SERVICE_README.md)
+- [Transfer Matching & Net Worth Implementation](./IMPLEMENTATION_SUMMARY.md)
+- [Feature Quick Start Guide](./QUICK_START_GUIDE.md)
+- [File Architecture Breakdown](./FEATURE_FILE_STRUCTURE.md)
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🔒 Security
+The project is built with security in mind. Ensure your Firestore rules are configured to only allow users to access their own data under the `/users/{userId}` path.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📄 License
+This project is for educational purposes and internal use.

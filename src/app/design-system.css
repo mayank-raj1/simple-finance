@@ -1,0 +1,313 @@
+/*
+  Maybe-inspired Design System Utilities
+  Ported from maybe's design system for simple-finance
+  NOTE: This version uses dark mode values only
+*/
+
+/* ============================================
+   BACKGROUND UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@utility bg-surface {
+  @apply bg-black;
+}
+
+@utility bg-surface-hover {
+  @apply bg-gray-900;
+}
+
+@utility bg-surface-inset {
+  @apply bg-gray-800;
+}
+
+@utility bg-surface-inset-hover {
+  @apply bg-gray-800;
+}
+
+@utility bg-container {
+  @apply bg-gray-900;
+}
+
+@utility bg-container-hover {
+  @apply bg-gray-800;
+}
+
+@utility bg-container-inset {
+  @apply bg-gray-800;
+}
+
+@utility bg-container-inset-hover {
+  @apply bg-gray-700;
+}
+
+@utility bg-inverse {
+  @apply bg-white;
+}
+
+@utility bg-inverse-hover {
+  @apply bg-gray-100;
+}
+
+@utility bg-overlay {
+  background-color: rgba(11, 11, 11, 0.85);
+}
+
+@utility bg-loader {
+  @apply bg-surface-inset animate-pulse;
+}
+
+/* ============================================
+   TEXT UTILITIES (Dark Mode Only)
+   Using @layer utilities for proper override of
+   Tailwind's theme-generated text colors
+   ============================================ */
+
+@layer utilities {
+  /* Primary text - white for dark mode */
+  .text-primary {
+    color: #ffffff;
+  }
+
+  /* Secondary text - visible gray for dark mode */
+  .text-secondary {
+    color: #9E9E9E; /* gray-400 */
+  }
+
+  /* Foreground text - white for dark mode */
+  .text-foreground {
+    color: #ffffff;
+  }
+
+  /* Muted foreground - visible gray for dark mode */
+  .text-muted-foreground {
+    color: #9E9E9E; /* gray-400 */
+  }
+
+  /* Inverse text - dark for light backgrounds */
+  .text-inverse {
+    color: #171717; /* gray-900 */
+  }
+
+  /* Link text */
+  .text-link {
+    color: #2E90FA; /* blue-500 */
+  }
+}
+
+/* Subdued text - keep as @utility for variant support (placeholder:, etc.) */
+@utility text-subdued {
+  color: #5C5C5C; /* gray-600 */
+}
+
+/* ============================================
+   FOREGROUND UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@layer utilities {
+  .fg-gray {
+    color: #9E9E9E; /* gray-400 */
+  }
+
+  .fg-contrast {
+    color: #737373; /* gray-500 */
+  }
+
+  .fg-inverse {
+    color: #171717; /* gray-900 */
+  }
+
+  .fg-primary {
+    color: #ffffff;
+  }
+
+  .fg-primary-variant {
+    color: #F7F7F7; /* gray-50 */
+  }
+
+  .fg-secondary {
+    color: #363636; /* gray-700 */
+  }
+
+  .fg-secondary-variant {
+    color: #5C5C5C; /* gray-600 */
+  }
+
+  .fg-subdued {
+    color: #737373; /* gray-500 */
+  }
+}
+
+/* ============================================
+   BORDER UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@utility border-primary {
+  @apply border-alpha-white-400;
+}
+
+@utility border-secondary {
+  @apply border-alpha-white-300;
+}
+
+@utility border-tertiary {
+  @apply border-alpha-white-200;
+}
+
+@utility border-divider {
+  @apply border-tertiary;
+}
+
+@utility border-subdued {
+  @apply border-alpha-white-100;
+}
+
+@utility border-solid {
+  @apply border-white;
+}
+
+@utility border-destructive {
+  @apply border-red-400;
+}
+
+/* ============================================
+   SHADOW-BORDER UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@utility shadow-border-xs {
+  box-shadow: var(--shadow-xs), 0px 0px 0px 1px var(--color-alpha-white-50);
+}
+
+@utility shadow-border-sm {
+  box-shadow: var(--shadow-sm), 0px 0px 0px 1px var(--color-alpha-white-50);
+}
+
+@utility shadow-border-md {
+  box-shadow: var(--shadow-md), 0px 0px 0px 1px var(--color-alpha-white-50);
+}
+
+@utility shadow-border-lg {
+  box-shadow: var(--shadow-lg), 0px 0px 0px 1px var(--color-alpha-white-50);
+}
+
+@utility shadow-border-xl {
+  box-shadow: var(--shadow-xl), 0px 0px 0px 1px var(--color-alpha-white-50);
+}
+
+/* ============================================
+   BUTTON UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@utility button-bg-primary {
+  @apply bg-gray-700 text-white;
+}
+
+@utility button-bg-primary-hover {
+  @apply bg-gray-600;
+}
+
+@utility button-bg-secondary {
+  @apply bg-gray-800 text-gray-200;
+}
+
+@utility button-bg-secondary-hover {
+  @apply bg-gray-700;
+}
+
+@utility button-bg-destructive {
+  @apply bg-red-400 text-white;
+}
+
+@utility button-bg-destructive-hover {
+  @apply bg-red-500;
+}
+
+@utility button-bg-ghost-hover {
+  @apply bg-gray-800;
+}
+
+@utility button-bg-outline-hover {
+  @apply bg-gray-800;
+}
+
+/* ============================================
+   TAB UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@utility tab-item-active {
+  @apply bg-gray-800 text-white shadow-border-xs;
+}
+
+@utility tab-item-hover {
+  @apply bg-gray-700;
+}
+
+@utility tab-bg-group {
+  @apply bg-gray-900;
+}
+
+/* ============================================
+   NAVIGATION UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@utility nav-item-active {
+  @apply bg-gray-800 text-white;
+}
+
+@utility nav-item-hover {
+  @apply bg-gray-800;
+}
+
+/* ============================================
+   FORM FIELD UTILITIES (Dark Mode Only)
+   ============================================ */
+
+@layer components {
+  .form-field {
+    @apply flex flex-col gap-1 relative px-3 py-2 rounded-md border bg-container border-secondary shadow-xs w-full;
+    @apply focus-within:border-secondary focus-within:shadow-none focus-within:ring-4 focus-within:ring-alpha-white-300;
+    @apply transition-all duration-300;
+  }
+
+  .form-field__label {
+    @apply block text-xs text-secondary;
+  }
+
+  .form-field__input {
+    @apply text-primary border-none bg-transparent text-sm w-full p-0;
+    @apply focus:outline-none focus:ring-0;
+  }
+
+  .form-field__input::placeholder {
+    color: #5C5C5C; /* gray-600 - subdued */
+  }
+}
+
+/* ============================================
+   UTILITY COLORS FOR TRENDS (Dark Mode Only)
+   ============================================ */
+
+@layer utilities {
+  .text-success {
+    color: #12B76A; /* green-500 */
+  }
+
+  .text-warning {
+    color: #FDB022; /* yellow-400 */
+  }
+
+  .text-danger {
+    color: #ED4E4E; /* red-400 */
+  }
+
+  .bg-success {
+    background-color: #054F31; /* green-900 */
+  }
+
+  .bg-warning {
+    background-color: #7A2E0E; /* yellow-900 */
+  }
+
+  .bg-danger {
+    background-color: #7E0707; /* red-900 */
+  }
+}

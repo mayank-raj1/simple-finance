@@ -1,26 +1,257 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Dark mode only - no theme switching needed */
+@import "./design-system.css";
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Font families */
+  --font-sans: 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Base colors */
+  --color-white: #ffffff;
+  --color-black: #0B0B0B;
+  /* Status colors - Dark mode (brighter for visibility) */
+  --color-success: var(--color-green-500);
+  --color-warning: var(--color-yellow-400);
+  --color-destructive: var(--color-red-400);
+
+  /* Gray scale (from maybe) */
+  --color-gray-25: #FAFAFA;
+  --color-gray-50: #F7F7F7;
+  --color-gray-100: #F0F0F0;
+  --color-gray-200: #E7E7E7;
+  --color-gray-300: #CFCFCF;
+  --color-gray-400: #9E9E9E;
+  --color-gray-500: #737373;
+  --color-gray-600: #5C5C5C;
+  --color-gray-700: #363636;
+  --color-gray-800: #242424;
+  --color-gray-900: #171717;
+
+  /* Alpha colors - white */
+  --color-alpha-white-25: rgba(255, 255, 255, 0.03);
+  --color-alpha-white-50: rgba(255, 255, 255, 0.05);
+  --color-alpha-white-100: rgba(255, 255, 255, 0.08);
+  --color-alpha-white-200: rgba(255, 255, 255, 0.10);
+  --color-alpha-white-300: rgba(255, 255, 255, 0.15);
+  --color-alpha-white-400: rgba(255, 255, 255, 0.20);
+  --color-alpha-white-500: rgba(255, 255, 255, 0.30);
+  --color-alpha-white-600: rgba(255, 255, 255, 0.40);
+  --color-alpha-white-700: rgba(255, 255, 255, 0.50);
+  --color-alpha-white-800: rgba(255, 255, 255, 0.70);
+  --color-alpha-white-900: rgba(255, 255, 255, 0.85);
+
+  /* Alpha colors - black */
+  --color-alpha-black-25: rgba(11, 11, 11, 0.03);
+  --color-alpha-black-50: rgba(11, 11, 11, 0.05);
+  --color-alpha-black-100: rgba(11, 11, 11, 0.08);
+  --color-alpha-black-200: rgba(11, 11, 11, 0.10);
+  --color-alpha-black-300: rgba(11, 11, 11, 0.15);
+  --color-alpha-black-400: rgba(11, 11, 11, 0.20);
+  --color-alpha-black-500: rgba(11, 11, 11, 0.30);
+  --color-alpha-black-600: rgba(11, 11, 11, 0.40);
+  --color-alpha-black-700: rgba(11, 11, 11, 0.50);
+  --color-alpha-black-800: rgba(11, 11, 11, 0.70);
+  --color-alpha-black-900: rgba(11, 11, 11, 0.85);
+
+  /* Red scale */
+  --color-red-25: #FFFBFB;
+  --color-red-50: #FFF1F0;
+  --color-red-100: #FFDEDB;
+  --color-red-200: #FEB9B3;
+  --color-red-300: #F88C86;
+  --color-red-400: #ED4E4E;
+  --color-red-500: #F13636;
+  --color-red-600: #EC2222;
+  --color-red-700: #C91313;
+  --color-red-800: #A40E0E;
+  --color-red-900: #7E0707;
+
+  /* Green scale */
+  --color-green-25: #F6FEF9;
+  --color-green-50: #ECFDF3;
+  --color-green-100: #D1FADF;
+  --color-green-200: #A6F4C5;
+  --color-green-300: #6CE9A6;
+  --color-green-400: #32D583;
+  --color-green-500: #12B76A;
+  --color-green-600: #10A861;
+  --color-green-700: #078C52;
+  --color-green-800: #05603A;
+  --color-green-900: #054F31;
+
+  /* Yellow scale */
+  --color-yellow-25: #FFFCF5;
+  --color-yellow-50: #FFFAEB;
+  --color-yellow-100: #FEF0C7;
+  --color-yellow-200: #FEDF89;
+  --color-yellow-300: #FEC84B;
+  --color-yellow-400: #FDB022;
+  --color-yellow-500: #F79009;
+  --color-yellow-600: #DC6803;
+  --color-yellow-700: #B54708;
+  --color-yellow-800: #93370D;
+  --color-yellow-900: #7A2E0E;
+
+  /* Cyan scale */
+  --color-cyan-25: #F5FEFF;
+  --color-cyan-50: #ECFDFF;
+  --color-cyan-100: #CFF9FE;
+  --color-cyan-200: #A5F0FC;
+  --color-cyan-300: #67E3F9;
+  --color-cyan-400: #22CCEE;
+  --color-cyan-500: #06AED4;
+  --color-cyan-600: #088AB2;
+  --color-cyan-700: #0E7090;
+  --color-cyan-800: #155B75;
+  --color-cyan-900: #155B75;
+
+  /* Blue scale */
+  --color-blue-25: #F5FAFF;
+  --color-blue-50: #EFF8FF;
+  --color-blue-100: #D1E9FF;
+  --color-blue-200: #B2DDFF;
+  --color-blue-300: #84CAFF;
+  --color-blue-400: #53B1FD;
+  --color-blue-500: #2E90FA;
+  --color-blue-600: #1570EF;
+  --color-blue-700: #175CD3;
+  --color-blue-800: #1849A9;
+  --color-blue-900: #194185;
+
+  /* Indigo scale */
+  --color-indigo-25: #F5F8FF;
+  --color-indigo-50: #EFF4FF;
+  --color-indigo-100: #E0EAFF;
+  --color-indigo-200: #C7D7FE;
+  --color-indigo-300: #A4BCFD;
+  --color-indigo-400: #8098F9;
+  --color-indigo-500: #6172F3;
+  --color-indigo-600: #444CE7;
+  --color-indigo-700: #3538CD;
+  --color-indigo-800: #2D31A6;
+  --color-indigo-900: #2D3282;
+
+  /* Violet scale */
+  --color-violet-25: #FBFAFF;
+  --color-violet-50: #F5F3FF;
+  --color-violet-100: #ECE9FE;
+  --color-violet-200: #DDD6FE;
+  --color-violet-300: #C3B5FD;
+  --color-violet-400: #A48AFB;
+  --color-violet-500: #875BF7;
+  --color-violet-600: #7839EE;
+  --color-violet-700: #6927DA;
+
+  /* Fuchsia scale */
+  --color-fuchsia-25: #FEFAFF;
+  --color-fuchsia-50: #FDF4FF;
+  --color-fuchsia-100: #FBE8FF;
+  --color-fuchsia-200: #F6D0FE;
+  --color-fuchsia-300: #EEAAFD;
+  --color-fuchsia-400: #E478FA;
+  --color-fuchsia-500: #D444F1;
+  --color-fuchsia-600: #BA24D5;
+  --color-fuchsia-700: #9F1AB1;
+  --color-fuchsia-800: #821890;
+  --color-fuchsia-900: #6F1877;
+
+  /* Pink scale */
+  --color-pink-25: #FFFAFC;
+  --color-pink-50: #FEF0F7;
+  --color-pink-100: #FFD1E2;
+  --color-pink-200: #FFB1CE;
+  --color-pink-300: #FD8FBA;
+  --color-pink-400: #F86BA7;
+  --color-pink-500: #F23E94;
+  --color-pink-600: #D5327F;
+  --color-pink-700: #BA256B;
+  --color-pink-800: #9E1958;
+  --color-pink-900: #840B45;
+
+  /* Orange scale */
+  --color-orange-25: #FFF9F5;
+  --color-orange-50: #FFF4ED;
+  --color-orange-100: #FFE6D5;
+  --color-orange-200: #FFD6AE;
+  --color-orange-300: #FF9C66;
+  --color-orange-400: #FF692E;
+  --color-orange-500: #FF4405;
+  --color-orange-600: #E62E05;
+  --color-orange-700: #BC1B06;
+  --color-orange-800: #97180C;
+  --color-orange-900: #771A0D;
+
+  /* Border radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+
+  /* Shadows - Dark mode (subtle light glow) */
+  --shadow-xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0px 1px 6px 0px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0px 4px 8px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0px 12px 16px -4px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0px 20px 24px -4px rgba(0, 0, 0, 0.4);
+
+  /* Semantic color mappings - Dark mode only */
+  --color-background: var(--color-black);
+  --color-foreground: var(--color-white);
+  --color-card: var(--color-gray-900);
+  --color-card-foreground: var(--color-white);
+  --color-popover: var(--color-gray-900);
+  --color-popover-foreground: var(--color-white);
+  --color-primary: var(--color-white);
+  --color-primary-foreground: var(--color-gray-900);
+  --color-secondary: var(--color-gray-800);
+  --color-secondary-foreground: var(--color-white);
+  --color-muted: var(--color-gray-800);
+  --color-muted-foreground: var(--color-gray-400);
+  --color-accent: var(--color-gray-800);
+  --color-accent-foreground: var(--color-white);
+  --color-border: var(--color-alpha-white-200);
+  --color-input: var(--color-alpha-white-300);
+  --color-ring: var(--color-gray-600);
+
+  /* Chart colors */
+  --color-chart-1: var(--color-blue-500);
+  --color-chart-2: var(--color-green-500);
+  --color-chart-3: var(--color-yellow-500);
+  --color-chart-4: var(--color-violet-500);
+  --color-chart-5: var(--color-orange-500);
+
+  /* Sidebar colors - Dark mode only */
+  --color-sidebar: var(--color-gray-900);
+  --color-sidebar-foreground: var(--color-white);
+  --color-sidebar-primary: var(--color-blue-500);
+  --color-sidebar-primary-foreground: var(--color-white);
+  --color-sidebar-accent: var(--color-gray-800);
+  --color-sidebar-accent-foreground: var(--color-white);
+  --color-sidebar-border: var(--color-alpha-white-200);
+  --color-sidebar-ring: var(--color-gray-600);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  /* Dark mode is now the default in @theme block - no overrides needed */
+
+  html {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-surface text-primary;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
 }
