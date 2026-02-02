@@ -1,9 +1,18 @@
 import { ParsedTransaction } from "../types/import";
+import {
+  FieldType,
+  DateFormat,
+  ParsedTransactionWithValidation,
+} from '@/lib/types/csvImport';
+import { parseDateWithFormat } from './dateFormatDetector';
+import { validateTransaction, validateAmount, sanitizeMerchant } from './csvValidator';
 
 /**
  * Parse CSV text from bank statements into transactions
  * Expected format: Date\tDescription\tDebit\tCredit\tCard
  * Example: "2025-12-19\tTIM HORTONS #7558\t9.47\t\t4505****4452"
+ *
+ * @deprecated Use parseCSVWithMappings for flexible column mapping
  */
 export function parseCSV(text: string): ParsedTransaction[] {
   const lines = text.trim().split("\n");
@@ -69,4 +78,101 @@ export function parseCSV(text: string): ParsedTransaction[] {
   }
 
   return transactions;
+}
+
+/**
+ * Parse CSV content with user-defined column mappings
+ */
+export function parseCSVWithMappings(
+  content: string,
+  columnMappings: Map<FieldType, number>,
+  dateFormat: DateFormat
+): ParsedTransactionWithValidation[] {
+  const lines = content.trim().split('\n');
+  if (lines.length <= 1) return []; // No data rows
+
+  const transactions: ParsedTransactionWithValidation[] = [];
+  const dataLines = lines.slice(1); // Skip header
+
+  dataLines.forEach((line, index) => {
+    const rowNumber = index + 2; // +2 because index starts at 0 and we skip header
+    const fields = parseCSVLine(line);
+
+    // Skip empty lines
+    if (fields.every(f => !f.trim())) return;
+
+    // Extract fields based on mappings
+    const merchantIndex = columnMappings.get(FieldType.MERCHANT);
+    const dateIndex = columnMappings.get(FieldType.DATE);
+    const creditIndex = columnMappings.get(FieldType.CREDIT);
+    const debitIndex = columnMappings.get(FieldType.DEBIT);
+    const categoryIndex = columnMappings.get(FieldType.CATEGORY);
+    const notesIndex = columnMappings.get(FieldType.NOTES);
+
+    // Extract values
+    const merchantRaw = merchantIndex !== undefined ? fields[merchantIndex] : '';
+    const dateStr = dateIndex !== undefined ? fields[dateIndex] : '';
+    const creditStr = creditIndex !== undefined ? fields[creditIndex] : '';
+    const debitStr = debitIndex !== undefined ? fields[debitIndex] : '';
+    const notes = notesIndex !== undefined ? fields[notesIndex]?.trim() : undefined;
+
+    // Parse merchant
+    const merchant = sanitizeMerchant(merchantRaw);
+
+    // Parse date
+    const date = parseDateWithFormat(dateStr, dateFormat);
+
+    // Validate and parse amount
+    const amountValidation = validateAmount(creditStr, debitStr);
+
+    // Create transaction object
+    const transaction: ParsedTransactionWithValidation = {
+      id: `temp-${rowNumber}`,
+      rowNumber,
+      merchant,
+      date: date || new Date(), // Fallback to current date if invalid
+      amount: amountValidation.amount || 0,
+      type: amountValidation.type || 'expense',
+      notes,
+      validationErrors: [],
+    };
+
+    // Add amount validation error if present
+    if (!amountValidation.isValid && amountValidation.error) {
+      transaction.validationErrors.push(amountValidation.error);
+    }
+
+    // Add other validation errors
+    const validationErrors = validateTransaction(transaction);
+    transaction.validationErrors.push(...validationErrors);
+
+    transactions.push(transaction);
+  });
+
+  return transactions;
+}
+
+/**
+ * Parse a single CSV line, handling quoted fields with commas
+ */
+function parseCSVLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+
+    if (char === '"') {
+      inQuotes = !inQuotes;
+    } else if (char === ',' && !inQuotes) {
+      result.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+
+  result.push(current);
+  return result.map(field => field.trim().replace(/^"|"$/g, ''));
 }

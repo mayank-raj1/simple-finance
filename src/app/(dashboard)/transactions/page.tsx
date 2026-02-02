@@ -12,10 +12,11 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 import { toast } from "sonner";
+import { ImportButton } from "@/components/import/ImportButton";
 
 export default function TransactionsPage() {
   const [search, setSearch] = useState("");
-  const { transactions, loading, removeTransaction } = useTransactions();
+  const { transactions, loading, removeTransaction, refetch } = useTransactions();
   const now = new Date();
   const { totals } = useMonthlyTotals(now.getFullYear(), now.getMonth() + 1);
 
@@ -55,12 +56,15 @@ export default function TransactionsPage() {
         title="Transactions"
         description="View and manage your transactions"
         actions={
-          <Button asChild>
-            <Link href="/transactions/new">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Transaction
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <ImportButton onComplete={refetch} />
+            <Button asChild>
+              <Link href="/transactions/new">
+                <Plus className="mr-2 h-4 w-4" />
+                Add Transaction
+              </Link>
+            </Button>
+          </div>
         }
       />
 

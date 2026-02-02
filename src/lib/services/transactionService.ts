@@ -268,8 +268,8 @@ export async function createBulkTransactions(
   userId: string,
   accountId: string,
   transactions: ParsedTransaction[],
-  accountName: string
-): Promise<number> {
+  accountName?: string
+): Promise<{ imported: number }> {
   const db = getDb();
   const transactionsRef = getTransactionsRef(userId);
 
@@ -277,7 +277,7 @@ export async function createBulkTransactions(
   const selectedTransactions = transactions.filter((t) => t.selected);
 
   if (selectedTransactions.length === 0) {
-    return 0;
+    return { imported: 0 };
   }
 
   // Firestore supports max 500 operations per batch
@@ -307,13 +307,13 @@ export async function createBulkTransactions(
         currency: "USD",
         date: Timestamp.fromDate(tx.date),
         categoryId: tx.categoryId || null,
-        tagIds: [],
-        notes: null,
+        tagIds: tx.tagIds || [],
+        notes: tx.notes || null,
         excluded: false,
         // Denormalized fields
         categoryName: null,
         categoryColor: null,
-        accountName,
+        accountName: accountName || null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -338,5 +338,5 @@ export async function createBulkTransactions(
     }
   });
 
-  return selectedTransactions.length;
+  return { imported: selectedTransactions.length };
 }

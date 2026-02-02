@@ -5,6 +5,8 @@ export interface ParsedTransaction {
   amount: number; // In cents, positive = expense, negative = income
   type: "income" | "expense";
   categoryId?: string;
+  tagIds?: string[];
+  notes?: string;
   selected: boolean; // Whether to include in import
   ruleApplied?: boolean; // Whether a rule was applied to this transaction
 }

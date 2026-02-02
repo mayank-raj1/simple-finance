@@ -15,6 +15,7 @@ import {
   BarChart3,
   MessageSquare,
   Settings,
+  LogOut,
 } from "lucide-react";
 import {
   Sheet,
@@ -22,6 +23,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -44,10 +49,17 @@ interface MobileNavProps {
 
 export function MobileNav({ open, onOpenChange }: MobileNavProps) {
   const pathname = usePathname();
+  const { user, userProfile, logOut } = useAuth();
+
+  const initials = userProfile?.displayName
+    ?.split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase() || "U";
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-64 p-0">
+      <SheetContent side="left" className="w-64 p-0 flex flex-col">
         <SheetHeader className="border-b border-alpha-white-200 p-6">
           <SheetTitle className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
@@ -70,7 +82,7 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
           </SheetTitle>
         </SheetHeader>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {navigation.map((item) => {
             const isActive =
               pathname === item.href ||
@@ -94,6 +106,38 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
             );
           })}
         </nav>
+
+        {/* User Profile Section */}
+        <div className="border-t border-alpha-white-200 p-4">
+          <div className="flex items-center gap-3 mb-3">
+            <Avatar className="h-10 w-10">
+              <AvatarImage
+                src={user?.photoURL || undefined}
+                alt={userProfile?.displayName || "User"}
+              />
+              <AvatarFallback>{initials}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">
+                {userProfile?.displayName || "User"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {user?.email}
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            className="w-full justify-start text-red-600 hover:text-red-600"
+            onClick={() => {
+              logOut();
+              onOpenChange(false);
+            }}
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            Sign out
+          </Button>
+        </div>
       </SheetContent>
     </Sheet>
   );

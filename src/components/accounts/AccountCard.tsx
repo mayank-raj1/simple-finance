@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Account, ACCOUNT_TYPES } from "@/lib/types/account";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { ImportButton } from "@/components/import/ImportButton";
 
 const iconMap = {
   wallet: Wallet,
@@ -32,6 +34,7 @@ interface AccountCardProps {
 }
 
 export function AccountCard({ account, onDelete }: AccountCardProps) {
+  const router = useRouter();
   const accountType = ACCOUNT_TYPES[account.type];
   const IconComponent = iconMap[accountType.icon as keyof typeof iconMap] || Wallet;
 
@@ -81,6 +84,11 @@ export function AccountCard({ account, onDelete }: AccountCardProps) {
                 <DropdownMenuItem asChild>
                   <Link href={`/accounts/${account.id}/edit`}>Edit</Link>
                 </DropdownMenuItem>
+                <ImportButton
+                  accountId={account.id}
+                  variant="menuItem"
+                  onComplete={() => router.refresh()}
+                />
                 {onDelete && (
                   <DropdownMenuItem
                     className="text-red-600"

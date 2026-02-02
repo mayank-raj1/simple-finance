@@ -97,16 +97,16 @@ export default function ImportPage() {
 
     try {
       setLoading(true);
-      const count = await createBulkTransactions(
+      const result = await createBulkTransactions(
         user.uid,
         selectedAccountId,
         transactions,
         selectedAccount.name
       );
 
-      setImportedCount(count);
+      setImportedCount(result.imported);
       setStep("complete");
-      toast.success(`Successfully imported ${count} transactions`);
+      toast.success(`Successfully imported ${result.imported} transactions`);
     } catch (error) {
       console.error("Error importing transactions:", error);
       toast.error("Failed to import transactions");
