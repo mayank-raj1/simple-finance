@@ -11,10 +11,21 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { Category, CategoryClassification } from "@/lib/types/category";
 import { toast } from "sonner";
 
+const TYPE_SECTIONS = [
+  { type: "fixed" as const, title: "Fixed Expenses", description: "Recurring bills and commitments", color: "text-blue-500", classification: "expense" as CategoryClassification },
+  { type: "variable" as const, title: "Variable Expenses", description: "Day-to-day spending", color: "text-orange-500", classification: "expense" as CategoryClassification },
+  { type: "financial" as const, title: "Financial", description: "Fees, loans, savings & investments", color: "text-purple-500", classification: "expense" as CategoryClassification },
+  { type: "income" as const, title: "Income", description: "Money coming in", color: "text-green-500", classification: "income" as CategoryClassification },
+  { type: "other" as const, title: "Other", description: "Uncategorized", color: "text-gray-400", classification: "expense" as CategoryClassification },
+];
+
 export default function CategoriesPage() {
   const {
+    categories,
+    fixedCategories,
+    variableCategories,
+    financialCategories,
     incomeCategories,
-    expenseCategories,
     loading,
     addCategory,
     editCategory,
@@ -58,6 +69,17 @@ export default function CategoriesPage() {
     }
   };
 
+  const getCategoriesForType = (type: string): Category[] => {
+    switch (type) {
+      case "fixed": return fixedCategories;
+      case "variable": return variableCategories;
+      case "financial": return financialCategories;
+      case "income": return incomeCategories;
+      case "other": return categories.filter(c => !c.type || c.type === "other");
+      default: return [];
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -80,61 +102,38 @@ export default function CategoriesPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Income Categories */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle className="text-green-600">Income</CardTitle>
-              <CardDescription>Categories for money coming in</CardDescription>
-            </div>
-            <Button size="sm" onClick={() => handleAdd("income")}>
-              <Plus className="mr-1 h-4 w-4" />
-              Add
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {incomeCategories.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Tags className="mx-auto h-8 w-8 mb-2 opacity-50" />
-                <p className="text-sm">No income categories yet</p>
-              </div>
-            ) : (
-              <CategoryList
-                categories={incomeCategories}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            )}
-          </CardContent>
-        </Card>
+        {TYPE_SECTIONS.map((section) => {
+          const sectionCategories = getCategoriesForType(section.type);
 
-        {/* Expense Categories */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle className="text-red-600">Expenses</CardTitle>
-              <CardDescription>Categories for money going out</CardDescription>
-            </div>
-            <Button size="sm" onClick={() => handleAdd("expense")}>
-              <Plus className="mr-1 h-4 w-4" />
-              Add
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {expenseCategories.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Tags className="mx-auto h-8 w-8 mb-2 opacity-50" />
-                <p className="text-sm">No expense categories yet</p>
-              </div>
-            ) : (
-              <CategoryList
-                categories={expenseCategories}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            )}
-          </CardContent>
-        </Card>
+          return (
+            <Card key={section.type}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle className={section.color}>{section.title}</CardTitle>
+                  <CardDescription>{section.description}</CardDescription>
+                </div>
+                <Button size="sm" onClick={() => handleAdd(section.classification)}>
+                  <Plus className="mr-1 h-4 w-4" />
+                  Add
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {sectionCategories.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Tags className="mx-auto h-8 w-8 mb-2 opacity-50" />
+                    <p className="text-sm">No categories yet</p>
+                  </div>
+                ) : (
+                  <CategoryList
+                    categories={sectionCategories}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       {/* Category Form Dialog */}

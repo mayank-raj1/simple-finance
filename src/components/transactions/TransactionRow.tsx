@@ -6,7 +6,7 @@ import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 import { TagBadge } from "@/components/tags/TagBadge";
 import { useTags } from "@/lib/hooks/useTags";
 import { format } from "date-fns";
-import { MoreHorizontal, ArrowUpRight, ArrowDownRight, ArrowLeftRight } from "lucide-react";
+import { MoreHorizontal, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,12 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -32,30 +26,23 @@ export function TransactionRow({
   onEdit,
   onDelete,
 }: TransactionRowProps) {
-  const isIncome = transaction.amount < 0;
+  const isIncome = transaction.type === "income";
   const date = transaction.date.toDate();
   const { tags } = useTags();
 
-  // Get tags for this transaction
   const transactionTags = tags.filter((tag) =>
     transaction.tagIds.includes(tag.id)
   );
 
   return (
-    <div className={`flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors group ${transaction.isTransfer ? "bg-blue-900/20" : ""}`}>
+    <div className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors group">
       {/* Icon */}
       <div
         className={`h-10 w-10 rounded-full flex items-center justify-center ${
-          transaction.isTransfer
-            ? "bg-blue-900/50"
-            : isIncome
-            ? "bg-green-900/50"
-            : "bg-red-900/50"
+          isIncome ? "bg-green-900/50" : "bg-red-900/50"
         }`}
       >
-        {transaction.isTransfer ? (
-          <ArrowLeftRight className="h-5 w-5 text-blue-400" />
-        ) : isIncome ? (
+        {isIncome ? (
           <ArrowDownRight className="h-5 w-5 text-green-400" />
         ) : (
           <ArrowUpRight className="h-5 w-5 text-red-400" />
@@ -71,39 +58,30 @@ export function TransactionRow({
           >
             {transaction.name}
           </Link>
-          {transaction.isTransfer && transaction.linkedTransactionId && (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 bg-blue-900/50 text-blue-400 rounded-full">
-                    <ArrowLeftRight className="h-3 w-3" />
-                    Transfer
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Linked to another account</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-400 flex-wrap">
-          {transaction.accountName && <span>{transaction.accountName}</span>}
-          {transaction.categoryName && !transaction.isTransfer && (
-            <>
-              <span>•</span>
+          {transaction.categoryName && (
+            <span
+              className="inline-flex items-center gap-1"
+              style={{ color: transaction.categoryColor }}
+            >
               <span
-                className="inline-flex items-center gap-1"
-                style={{ color: transaction.categoryColor }}
-              >
-                {transaction.categoryName}
-              </span>
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: transaction.categoryColor }}
+              />
+              {transaction.categoryName}
+            </span>
+          )}
+          {transaction.importSourceName && (
+            <>
+              {transaction.categoryName && <span>·</span>}
+              <span className="text-gray-500">{transaction.importSourceName}</span>
             </>
           )}
           {transactionTags.length > 0 && (
             <>
-              {(transaction.accountName || transaction.categoryName) && (
-                <span>•</span>
+              {(transaction.categoryName || transaction.importSourceName) && (
+                <span>·</span>
               )}
               <div className="flex gap-1 flex-wrap">
                 {transactionTags.map((tag) => (
@@ -118,15 +96,11 @@ export function TransactionRow({
       {/* Amount */}
       <div className="text-right">
         <MoneyDisplay
-          amount={Math.abs(transaction.amount)}
+          amount={transaction.amount}
           className={`font-semibold ${
-            transaction.isTransfer
-              ? "text-blue-600"
-              : isIncome
-              ? "text-green-600"
-              : "text-red-600"
+            isIncome ? "text-green-600" : "text-red-600"
           }`}
-          showSign={!transaction.isTransfer}
+          showSign
         />
         <p className="text-xs text-gray-400">
           {format(date, "h:mm a")}

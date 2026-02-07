@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getCategories,
@@ -54,13 +54,36 @@ export function useCategories() {
   };
 
   // Group categories by classification
-  const incomeCategories = categories.filter((c) => c.classification === "income");
-  const expenseCategories = categories.filter((c) => c.classification === "expense");
+  const incomeCategories = useMemo(
+    () => categories.filter((c) => c.classification === "income"),
+    [categories]
+  );
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.classification === "expense"),
+    [categories]
+  );
+
+  // Group by type
+  const fixedCategories = useMemo(
+    () => categories.filter((c) => c.type === "fixed"),
+    [categories]
+  );
+  const variableCategories = useMemo(
+    () => categories.filter((c) => c.type === "variable"),
+    [categories]
+  );
+  const financialCategories = useMemo(
+    () => categories.filter((c) => c.type === "financial"),
+    [categories]
+  );
 
   return {
     categories,
     incomeCategories,
     expenseCategories,
+    fixedCategories,
+    variableCategories,
+    financialCategories,
     loading,
     error,
     refetch: fetchCategories,

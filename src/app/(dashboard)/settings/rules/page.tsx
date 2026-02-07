@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRules } from "@/lib/hooks/useRules";
 import { useCategories } from "@/lib/hooks/useCategories";
 import { useTags } from "@/lib/hooks/useTags";
-import { useAccounts } from "@/lib/hooks/useAccounts";
 import { Rule, RuleFormData } from "@/lib/types/rule";
 import { Button } from "@/components/ui/button";
 import { RuleList } from "@/components/rules/RuleList";
@@ -16,12 +15,11 @@ export default function RulesPage() {
   const { rules, loading: rulesLoading, addRule, editRule, removeRule, toggleRuleEnabled } = useRules();
   const { categories, loading: categoriesLoading } = useCategories();
   const { tags, loading: tagsLoading } = useTags();
-  const { accounts, loading: accountsLoading } = useAccounts();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<Rule | undefined>(undefined);
 
-  const loading = rulesLoading || categoriesLoading || tagsLoading || accountsLoading;
+  const loading = rulesLoading || categoriesLoading || tagsLoading;
 
   const handleCreate = () => {
     setEditingRule(undefined);
@@ -108,7 +106,6 @@ export default function RulesPage() {
         rules={rules}
         categories={categories}
         tags={tags}
-        accounts={accounts}
         onEdit={handleEdit}
         onDelete={handleDelete}
         onToggle={handleToggle}
@@ -121,7 +118,6 @@ export default function RulesPage() {
         rule={editingRule}
         categories={categories}
         tags={tags}
-        accounts={accounts}
         onSubmit={handleSubmit}
       />
     </div>

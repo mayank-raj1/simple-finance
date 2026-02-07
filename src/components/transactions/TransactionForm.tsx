@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,10 +15,8 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TransactionFormData } from "@/lib/types/transaction";
-import { Account } from "@/lib/types/account";
-import { Category } from "@/lib/types/category";
-import { useAccounts } from "@/lib/hooks/useAccounts";
 import { useCategories } from "@/lib/hooks/useCategories";
+import { useImportSources } from "@/lib/hooks/useImportSources";
 import { useTags } from "@/lib/hooks/useTags";
 import { TagSelect } from "@/components/tags/TagSelect";
 import { toast } from "sonner";
@@ -30,7 +28,7 @@ interface TransactionFormProps {
     data: TransactionFormData,
     categoryName?: string,
     categoryColor?: string,
-    accountName?: string
+    importSourceName?: string
   ) => Promise<void>;
   submitLabel?: string;
 }
@@ -41,16 +39,12 @@ export function TransactionForm({
   submitLabel = "Add Transaction",
 }: TransactionFormProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { accounts } = useAccounts();
   const { categories } = useCategories();
+  const { sources } = useImportSources();
   const { tags } = useTags();
   const [loading, setLoading] = useState(false);
 
-  const defaultAccountId = searchParams.get("accountId") || "";
-
   const [formData, setFormData] = useState<TransactionFormData>({
-    accountId: initialData?.accountId || defaultAccountId,
     name: initialData?.name || "",
     amount: initialData?.amount || 0,
     date: initialData?.date || new Date(),
@@ -58,6 +52,7 @@ export function TransactionForm({
     categoryId: initialData?.categoryId || "",
     tagIds: initialData?.tagIds || [],
     notes: initialData?.notes || "",
+    importSourceId: initialData?.importSourceId || "",
   });
 
   // Filter categories based on transaction type
@@ -67,11 +62,6 @@ export function TransactionForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!formData.accountId) {
-      toast.error("Please select an account");
-      return;
-    }
 
     if (!formData.name.trim()) {
       toast.error("Please enter a description");
@@ -85,14 +75,14 @@ export function TransactionForm({
 
     setLoading(true);
     try {
-      const account = accounts.find((a) => a.id === formData.accountId);
       const category = categories.find((c) => c.id === formData.categoryId);
+      const source = sources.find((s) => s.id === formData.importSourceId);
 
       await onSubmit(
         formData,
         category?.name,
         category?.color,
-        account?.name
+        source?.name
       );
 
       toast.success("Transaction saved");
@@ -134,28 +124,6 @@ export function TransactionForm({
             >
               Income
             </Button>
-          </div>
-
-          {/* Account */}
-          <div className="space-y-2">
-            <Label htmlFor="account">Account</Label>
-            <Select
-              value={formData.accountId}
-              onValueChange={(value) =>
-                setFormData((prev) => ({ ...prev, accountId: value }))
-              }
-            >
-              <SelectTrigger id="account">
-                <SelectValue placeholder="Select account" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {account.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
 
           {/* Amount */}
@@ -239,6 +207,34 @@ export function TransactionForm({
               </SelectContent>
             </Select>
           </div>
+
+          {/* Import Source (optional) */}
+          {sources.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="importSource">Import Source (optional)</Label>
+              <Select
+                value={formData.importSourceId || "none"}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    importSourceId: value === "none" ? "" : value,
+                  }))
+                }
+              >
+                <SelectTrigger id="importSource">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {sources.map((source) => (
+                    <SelectItem key={source.id} value={source.id}>
+                      {source.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Tags */}
           <TagSelect

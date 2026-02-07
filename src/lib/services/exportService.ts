@@ -1,4 +1,3 @@
-import { getAccounts } from "./accountService";
 import { getTransactions } from "./transactionService";
 import { getCategories } from "./categoryService";
 import { getTags } from "./tagService";
@@ -8,7 +7,6 @@ import { Timestamp } from "firebase/firestore";
 
 export interface ExportData {
   exportedAt: string;
-  accounts: any[];
   transactions: any[];
   categories: any[];
   tags: any[];
@@ -28,7 +26,6 @@ function convertTimestamps(obj: any): any {
     if (value && typeof value === "object" && value instanceof Timestamp) {
       converted[key] = value.toDate().toISOString();
     } else if (value && typeof value === "object" && value.toDate) {
-      // Handle Firestore Timestamp-like objects
       try {
         converted[key] = value.toDate().toISOString();
       } catch (e) {
@@ -41,20 +38,16 @@ function convertTimestamps(obj: any): any {
 }
 
 export async function exportAllData(userId: string): Promise<ExportData> {
-  // Fetch all user data in parallel
-  const [accounts, transactions, categories, tags, budgets, rules] = await Promise.all([
-    getAccounts(userId),
-    getTransactions(userId, {}, 10000), // Get all transactions
+  const [transactions, categories, tags, budgets, rules] = await Promise.all([
+    getTransactions(userId, {}, 10000),
     getCategories(userId),
     getTags(userId),
     getBudgets(userId),
     getRules(userId),
   ]);
 
-  // Convert Timestamps to ISO strings for JSON compatibility
   return {
     exportedAt: new Date().toISOString(),
-    accounts: accounts.map(convertTimestamps),
     transactions: transactions.map(convertTimestamps),
     categories: categories.map(convertTimestamps),
     tags: tags.map(convertTimestamps),
@@ -75,20 +68,19 @@ export function downloadAsJSON(data: ExportData, filename: string): void {
 }
 
 export function exportTransactionsAsCSV(transactions: any[]): string {
-  // Convert transactions to CSV format
-  const headers = ["Date", "Description", "Amount", "Type", "Category", "Account", "Tags", "Notes"];
+  const headers = ["Date", "Description", "Amount", "Type", "Category", "Import Source", "Tags", "Notes"];
   const rows = transactions.map((t) => {
     const date = t.date && t.date.toDate ? t.date.toDate().toISOString().split("T")[0] : t.date;
     const amount = t.amount / 100;
-    const type = t.amount > 0 ? "Expense" : "Income";
+    const type = t.type === "income" ? "Income" : "Expense";
 
     return [
       date,
       t.name || "",
-      Math.abs(amount).toFixed(2),
+      amount.toFixed(2),
       type,
       t.categoryName || "",
-      t.accountName || "",
+      t.importSourceName || "",
       Array.isArray(t.tagIds) ? t.tagIds.join(", ") : "",
       t.notes || "",
     ];

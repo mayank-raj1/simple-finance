@@ -5,14 +5,10 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
-  Wallet,
   ArrowLeftRight,
   Upload,
   FolderOpen,
   Tag,
-  PiggyBank,
-  Workflow,
-  BarChart3,
   MessageSquare,
   Settings,
   LogOut,
@@ -25,19 +21,14 @@ import {
 } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/contexts/AuthContext";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Accounts", href: "/accounts", icon: Wallet },
   { name: "Transactions", href: "/transactions", icon: ArrowLeftRight },
-  { name: "Import", href: "/transactions/import", icon: Upload },
+  { name: "Import CSV", href: "/transactions/import", icon: Upload },
   { name: "Categories", href: "/categories", icon: FolderOpen },
   { name: "Tags", href: "/tags", icon: Tag },
-  { name: "Rules", href: "/settings/rules", icon: Workflow },
-  { name: "Budgets", href: "/budgets", icon: PiggyBank },
-  { name: "Reports", href: "/reports", icon: BarChart3 },
   { name: "AI Assistant", href: "/chat", icon: MessageSquare },
   { name: "Settings", href: "/settings", icon: Settings },
 ];

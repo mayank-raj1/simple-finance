@@ -2,27 +2,27 @@ import { Timestamp } from "firebase/firestore";
 
 export interface Transaction {
   id: string;
-  accountId: string;
+  type: "expense" | "income";
   name: string;
-  amount: number; // Positive = expense, Negative = income (stored in cents)
+  amount: number; // Stored in cents (always positive)
   currency: string;
   date: Timestamp;
   categoryId?: string;
   tagIds: string[];
   notes?: string;
   excluded: boolean; // Exclude from totals/reports
-  linkedTransactionId?: string; // ID of the paired transfer transaction
-  isTransfer?: boolean; // Whether this is a transfer transaction
+  rawDescription?: string;
+  cleanedMerchant?: string;
+  importSourceId?: string;
+  importSourceName?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
   // Denormalized fields for efficient queries
   categoryName?: string;
   categoryColor?: string;
-  accountName?: string;
 }
 
 export interface TransactionFormData {
-  accountId: string;
   name: string;
   amount: number;
   date: Date;
@@ -30,12 +30,14 @@ export interface TransactionFormData {
   categoryId?: string;
   tagIds: string[];
   notes?: string;
+  importSourceId?: string;
 }
 
 export interface TransactionFilters {
-  accountId?: string;
+  importSourceId?: string;
   categoryId?: string;
   tagIds?: string[];
+  type?: "income" | "expense";
   startDate?: Date;
   endDate?: Date;
   search?: string;

@@ -11,13 +11,13 @@ import { Upload } from 'lucide-react';
 import { ImportDialog } from './ImportDialog';
 
 interface ImportButtonProps {
-  accountId?: string; // Pre-select account
+  importSourceId?: string; // Pre-select import source
   variant?: 'button' | 'menuItem';
   onComplete?: () => void;
 }
 
 export function ImportButton({
-  accountId,
+  importSourceId,
   variant = 'button',
   onComplete,
 }: ImportButtonProps) {
@@ -38,7 +38,7 @@ export function ImportButton({
         <ImportDialog
           open={isOpen}
           onOpenChange={setIsOpen}
-          accountId={accountId}
+          importSourceId={importSourceId}
           onComplete={handleComplete}
         />
       </>
@@ -54,7 +54,7 @@ export function ImportButton({
       <ImportDialog
         open={isOpen}
         onOpenChange={setIsOpen}
-        accountId={accountId}
+        importSourceId={importSourceId}
         onComplete={handleComplete}
       />
     </>

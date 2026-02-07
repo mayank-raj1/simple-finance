@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { Rule, RuleFormData, RuleCondition, RuleAction } from "@/lib/types/rule";
 import { Category } from "@/lib/types/category";
 import { Tag } from "@/lib/types/tag";
-import { Account } from "@/lib/types/account";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +26,6 @@ interface RuleFormProps {
   rule?: Rule;
   categories: Category[];
   tags: Tag[];
-  accounts: Account[];
   onSubmit: (data: RuleFormData) => Promise<void>;
 }
 
@@ -37,7 +35,6 @@ export function RuleForm({
   rule,
   categories,
   tags,
-  accounts,
   onSubmit,
 }: RuleFormProps) {
   const [name, setName] = useState("");
@@ -130,13 +127,11 @@ export function RuleForm({
 
     const conditionText = conditions
       .map((c) => {
-        const fieldName = c.field === "name" ? "name" : c.field === "amount" ? "amount" : "account";
+        const fieldName = c.field === "name" ? "name" : "amount";
         const operatorText = c.operator;
         const valueText = c.field === "amount"
           ? `$${((c.value as number) / 100).toFixed(2)}`
-          : c.field === "accountId"
-            ? accounts.find(a => a.id === c.value)?.name || c.value
-            : c.value;
+          : c.value;
         return `${fieldName} ${operatorText} "${valueText}"`;
       })
       .join(` ${conditionLogic} `);
@@ -227,7 +222,6 @@ export function RuleForm({
                   key={index}
                   condition={condition}
                   index={index}
-                  accounts={accounts}
                   onChange={handleConditionChange}
                   onRemove={handleConditionRemove}
                 />

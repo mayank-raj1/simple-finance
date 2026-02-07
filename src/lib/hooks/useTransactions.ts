@@ -41,10 +41,10 @@ export function useTransactions(filters?: TransactionFilters) {
     data: TransactionFormData,
     categoryName?: string,
     categoryColor?: string,
-    accountName?: string
+    importSourceName?: string
   ) => {
     if (!user) throw new Error("Not authenticated");
-    await createTransaction(user.uid, data, categoryName, categoryColor, accountName);
+    await createTransaction(user.uid, data, categoryName, categoryColor, importSourceName);
     await fetchTransactions();
   };
 

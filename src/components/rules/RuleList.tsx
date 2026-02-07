@@ -3,7 +3,6 @@
 import { Rule } from "@/lib/types/rule";
 import { Category } from "@/lib/types/category";
 import { Tag } from "@/lib/types/tag";
-import { Account } from "@/lib/types/account";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -13,7 +12,6 @@ interface RuleListProps {
   rules: Rule[];
   categories: Category[];
   tags: Tag[];
-  accounts: Account[];
   onEdit: (rule: Rule) => void;
   onDelete: (ruleId: string) => void;
   onToggle: (ruleId: string, enabled: boolean) => void;
@@ -23,7 +21,6 @@ export function RuleList({
   rules,
   categories,
   tags,
-  accounts,
   onEdit,
   onDelete,
   onToggle,
@@ -51,16 +48,12 @@ export function RuleList({
     const fieldName =
       firstCondition.field === "name"
         ? "name"
-        : firstCondition.field === "amount"
-          ? "amount"
-          : "account";
+        : "amount";
 
     const valueText =
       firstCondition.field === "amount"
         ? `$${((firstCondition.value as number) / 100).toFixed(2)}`
-        : firstCondition.field === "accountId"
-          ? accounts.find((a) => a.id === firstCondition.value)?.name || firstCondition.value
-          : firstCondition.value;
+        : firstCondition.value;
 
     let summary = `${fieldName} ${firstCondition.operator} "${valueText}"`;
 
