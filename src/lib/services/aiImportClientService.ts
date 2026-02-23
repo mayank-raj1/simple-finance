@@ -1,7 +1,17 @@
 import {
+  CategorizationResult,
+  CategorizeBatchItem,
   CleanupBatchItem,
   MerchantCleanupResult,
 } from "@/lib/types/aiImport";
+
+interface CategorizeSingleInput {
+  userId: string;
+  rawDescription: string;
+  cleanedMerchant: string;
+  importSourceId?: string | null;
+  type?: "income" | "expense";
+}
 
 interface CleanupSingleInput {
   userId: string;
@@ -43,6 +53,35 @@ export async function cleanupMerchantBatchRequest(
   });
 
   const payload = await parseJsonResponse<{ results: Record<string, MerchantCleanupResult> }>(
+    response
+  );
+  return payload.results;
+}
+
+export async function categorizeMerchantRequest(
+  input: CategorizeSingleInput
+): Promise<CategorizationResult> {
+  const response = await fetch("/api/ai/categorize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+  return parseJsonResponse<CategorizationResult>(response);
+}
+
+export async function categorizeMerchantBatchRequest(
+  userId: string,
+  items: CategorizeBatchItem[],
+  importSourceId?: string | null
+): Promise<Record<string, CategorizationResult>> {
+  const response = await fetch("/api/ai/categorize-batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId, items, importSourceId }),
+  });
+
+  const payload = await parseJsonResponse<{ results: Record<string, CategorizationResult> }>(
     response
   );
   return payload.results;

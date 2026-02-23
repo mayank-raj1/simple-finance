@@ -27,6 +27,17 @@ export const merchantCleanupResultSchema = z.object({
   affectedTransactions: z.number().int().nonnegative().optional(),
 });
 
+export interface CategorizationResult {
+  rawDescription: string;
+  rawPattern: string;
+  cleanedMerchant: string;
+  categoryId: string | null;
+  confidence: number;
+  tier: ConfidenceTier;
+  source: "memory" | "ai" | "default";
+  subcategory: string | null;
+}
+
 export interface CleanupBatchItem {
   id: string;
   rawDescription: string;
@@ -55,3 +66,10 @@ export const cleanupBatchRequestSchema = z.object({
   userId: z.string().min(1),
   items: z.array(cleanupBatchItemSchema),
 });
+
+export interface CategorizeBatchItem {
+  id: string;
+  rawDescription: string;
+  cleanedMerchant?: string;
+  type?: "expense" | "income";
+}
