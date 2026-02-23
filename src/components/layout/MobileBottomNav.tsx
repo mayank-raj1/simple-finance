@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { PieChart, CreditCard, Settings, MessageSquare } from 'lucide-react';
+import { PieChart, CreditCard, Settings, MessageSquare, Wallet } from 'lucide-react';
 
 const navItems = [
   { name: 'Home', href: '/', icon: PieChart },
+  { name: 'Budget', href: '/budget', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: CreditCard },
-  { name: 'Settings', href: '/settings', icon: Settings },
   { name: 'Assistant', href: '/chat', icon: MessageSquare },
+  { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export function MobileBottomNav() {

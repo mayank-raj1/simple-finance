@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import {
   X,
   LayoutDashboard,
+  Wallet,
   ArrowLeftRight,
   FolderOpen,
   Tag,
@@ -18,11 +19,12 @@ import {
 
 const quickNavItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Budget', href: '/budget', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
   { name: 'Import CSV', href: '/transactions/import', icon: Upload },
-  { name: 'Categories', href: '/categories', icon: FolderOpen },
+  { name: 'Categories', href: '/settings/categories', icon: FolderOpen },
   { name: 'Tags', href: '/tags', icon: Tag },
-  { name: 'AI Assistant', href: '/assistant', icon: Bot },
+  { name: 'AI Assistant', href: '/chat', icon: Bot },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
