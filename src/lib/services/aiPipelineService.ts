@@ -21,6 +21,7 @@ import {
 } from "./merchantMappingService";
 import { getCategories } from "./categoryService";
 import { getImportSource } from "./importSourceService";
+import { getTransactions } from "./transactionService";
 
 interface GeminiCleanupResponse {
   cleanedName: string;
@@ -148,9 +149,9 @@ async function getMerchantConsistencyContext(userId: string): Promise<string> {
 }
 
 async function getRecentCategorizationContext(userId: string, type: "expense" | "income"): Promise<string> {
-  const mappings = await listMerchantMappings(userId, 50);
-  const filtered = mappings
-    .filter((mapping) => Boolean(mapping.category))
+  const transactions = await getTransactions(userId, { type }, 50);
+  const filtered = transactions
+    .filter((transaction) => Boolean(transaction.categoryId))
     .slice(0, 50);
 
   if (filtered.length === 0) {
@@ -158,7 +159,10 @@ async function getRecentCategorizationContext(userId: string, type: "expense" | 
   }
 
   return filtered
-    .map((mapping) => `${mapping.cleanedName} -> ${mapping.category}`)
+    .map(
+      (transaction) =>
+        `${transaction.cleanedMerchant || transaction.name} -> ${transaction.categoryId}`
+    )
     .join("\n");
 }
 
