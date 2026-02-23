@@ -13,6 +13,17 @@ export interface Transaction {
   excluded: boolean; // Exclude from totals/reports
   rawDescription?: string;
   cleanedMerchant?: string;
+  categorizationConfidence?: number;
+  categorizationSource?:
+    | "memory"
+    | "ai"
+    | "rule"
+    | "default"
+    | "manual"
+    | "fallback"
+    | "user"
+    | "user_override";
+  categorizationTier?: "green" | "yellow" | "red";
   importSourceId?: string;
   importSourceName?: string;
   createdAt: Timestamp;

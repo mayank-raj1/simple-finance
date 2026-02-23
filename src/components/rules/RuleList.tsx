@@ -12,6 +12,7 @@ interface RuleListProps {
   rules: Rule[];
   categories: Category[];
   tags: Tag[];
+  matchCounts?: Record<string, number>;
   onEdit: (rule: Rule) => void;
   onDelete: (ruleId: string) => void;
   onToggle: (ruleId: string, enabled: boolean) => void;
@@ -21,6 +22,7 @@ export function RuleList({
   rules,
   categories,
   tags,
+  matchCounts = {},
   onEdit,
   onDelete,
   onToggle,
@@ -48,6 +50,10 @@ export function RuleList({
     const fieldName =
       firstCondition.field === "name"
         ? "name"
+        : firstCondition.field === "cleanedMerchant"
+          ? "cleaned merchant"
+          : firstCondition.field === "importSource"
+            ? "import source"
         : "amount";
 
     const valueText =
@@ -100,6 +106,9 @@ export function RuleList({
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <h3 className="font-semibold text-base">{rule.name}</h3>
                   <div className="flex items-center gap-1">
+                    <span className="mr-2 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+                      Matches {matchCounts[rule.id] || 0}
+                    </span>
                     <Button
                       variant="ghost"
                       size="icon"

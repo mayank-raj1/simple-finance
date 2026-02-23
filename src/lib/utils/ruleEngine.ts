@@ -1,12 +1,32 @@
 import { Rule, RuleCondition } from "@/lib/types/rule";
-import { ParsedTransaction } from "@/lib/types/import";
+
+export interface RuleEvaluationInput {
+  name: string;
+  cleanedMerchant?: string;
+  amount: number;
+  importSource?: string;
+  accountId?: string;
+}
+
+function getFieldValue(
+  transaction: RuleEvaluationInput,
+  field: RuleCondition["field"]
+): string | number | undefined {
+  if (field === "accountId") {
+    return transaction.accountId || transaction.importSource;
+  }
+  if (field === "importSource") {
+    return transaction.importSource || transaction.accountId;
+  }
+  return transaction[field];
+}
 
 export function evaluateCondition(
-  transaction: { name: string; amount: number; accountId?: string },
+  transaction: RuleEvaluationInput,
   condition: RuleCondition
 ): boolean {
   const { field, operator, value } = condition;
-  const fieldValue = transaction[field];
+  const fieldValue = getFieldValue(transaction, field);
 
   if (fieldValue === undefined) return false;
 
@@ -29,7 +49,7 @@ export function evaluateCondition(
 }
 
 export function evaluateRule(
-  transaction: { name: string; amount: number; accountId?: string },
+  transaction: RuleEvaluationInput,
   rule: Rule
 ): boolean {
   if (!rule.enabled) return false;
@@ -44,7 +64,7 @@ export function evaluateRule(
 }
 
 export function applyRules(
-  transaction: { name: string; amount: number; accountId?: string },
+  transaction: RuleEvaluationInput,
   rules: Rule[]
 ): { categoryId?: string; tagIds?: string[]; excluded?: boolean } {
   const result: { categoryId?: string; tagIds: string[]; excluded?: boolean } = { tagIds: [] };

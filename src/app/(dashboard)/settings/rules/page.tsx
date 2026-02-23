@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRules } from "@/lib/hooks/useRules";
 import { useCategories } from "@/lib/hooks/useCategories";
 import { useTags } from "@/lib/hooks/useTags";
+import { useAuth } from "@/contexts/AuthContext";
 import { Rule, RuleFormData } from "@/lib/types/rule";
 import { Button } from "@/components/ui/button";
 import { RuleList } from "@/components/rules/RuleList";
 import { RuleForm } from "@/components/rules/RuleForm";
+import { getTransactions } from "@/lib/services/transactionService";
+import { evaluateRule } from "@/lib/utils/ruleEngine";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,11 +18,49 @@ export default function RulesPage() {
   const { rules, loading: rulesLoading, addRule, editRule, removeRule, toggleRuleEnabled } = useRules();
   const { categories, loading: categoriesLoading } = useCategories();
   const { tags, loading: tagsLoading } = useTags();
+  const { user } = useAuth();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<Rule | undefined>(undefined);
+  const [matchCounts, setMatchCounts] = useState<Record<string, number>>({});
 
   const loading = rulesLoading || categoriesLoading || tagsLoading;
+
+  useEffect(() => {
+    async function loadMatchCounts() {
+      if (!user || rules.length === 0) {
+        setMatchCounts({});
+        return;
+      }
+
+      try {
+        const transactions = await getTransactions(user.uid, undefined, 500);
+        const counts: Record<string, number> = {};
+
+        for (const rule of rules) {
+          counts[rule.id] = transactions.reduce((count, transaction) => {
+            const matched = evaluateRule(
+              {
+                name: transaction.name,
+                cleanedMerchant: transaction.cleanedMerchant,
+                amount: transaction.amount,
+                importSource: transaction.importSourceName || transaction.importSourceId,
+                accountId: transaction.importSourceId,
+              },
+              rule
+            );
+            return matched ? count + 1 : count;
+          }, 0);
+        }
+
+        setMatchCounts(counts);
+      } catch (error) {
+        console.error("Failed to calculate rule match counts", error);
+      }
+    }
+
+    loadMatchCounts();
+  }, [rules, user]);
 
   const handleCreate = () => {
     setEditingRule(undefined);
@@ -106,6 +147,7 @@ export default function RulesPage() {
         rules={rules}
         categories={categories}
         tags={tags}
+        matchCounts={matchCounts}
         onEdit={handleEdit}
         onDelete={handleDelete}
         onToggle={handleToggle}
