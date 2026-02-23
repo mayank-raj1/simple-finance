@@ -17,7 +17,8 @@ export interface ParsedTransaction {
     | "default"
     | "manual"
     | "fallback"
-    | "user";
+    | "user"
+    | "user_override";
   tagIds?: string[];
   notes?: string;
   selected: boolean; // Whether to include in import

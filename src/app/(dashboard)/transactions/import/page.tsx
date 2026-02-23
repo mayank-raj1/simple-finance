@@ -34,7 +34,7 @@ export default function ImportPage() {
   const { user } = useAuth();
   const { categories } = useCategories();
   const { rules } = useRules();
-  const { cleanupBatch, cleanupOne, loading: cleanupLoading } = useMerchantCleanup();
+  const { cleanupBatch, loading: cleanupLoading } = useMerchantCleanup();
 
   const [step, setStep] = useState<Step>("source");
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
@@ -42,12 +42,14 @@ export default function ImportPage() {
   const [transactions, setTransactions] = useState<ParsedTransaction[]>([]);
   const [loading, setLoading] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
+  const [emptyParseMessage, setEmptyParseMessage] = useState<string | null>(null);
 
   const combinedLoading = loading || cleanupLoading;
 
   const handleSourceSelect = (sourceId: string | null, sourceName?: string) => {
     setSelectedSourceId(sourceId);
     setSelectedSourceName(sourceName || null);
+    setEmptyParseMessage(null);
     setStep("upload");
   };
 
@@ -59,6 +61,7 @@ export default function ImportPage() {
 
     try {
       setLoading(true);
+      setEmptyParseMessage(null);
 
       const cleanupResults = await cleanupBatch(
         user.uid,
@@ -193,39 +196,27 @@ export default function ImportPage() {
       return;
     }
 
-    try {
-      await cleanupOne({
-        userId: user.uid,
-        rawDescription,
-        overrideCleanedName: cleanedMerchant,
-        categoryId: current.categoryId || null,
-      });
+    const rawKey = normalizeRaw(rawDescription);
+    setTransactions((prev) =>
+      prev.map((transaction) => {
+        const candidateRaw = transaction.rawDescription || transaction.name;
+        if (normalizeRaw(candidateRaw) !== rawKey) {
+          return transaction;
+        }
 
-      const rawKey = normalizeRaw(rawDescription);
-      setTransactions((prev) =>
-        prev.map((transaction) => {
-          const candidateRaw = transaction.rawDescription || transaction.name;
-          if (normalizeRaw(candidateRaw) !== rawKey) {
-            return transaction;
-          }
+        return {
+          ...transaction,
+          cleanedMerchant,
+          name: cleanedMerchant,
+          categoryId: current.categoryId,
+          categorizationSource: "manual",
+          categorizationTier: "green",
+          categorizationConfidence: 1,
+        };
+      })
+    );
 
-          return {
-            ...transaction,
-            cleanedMerchant,
-            name: cleanedMerchant,
-            categoryId: current.categoryId,
-            categorizationSource: "manual",
-            categorizationTier: "green",
-            categorizationConfidence: 1,
-          };
-        })
-      );
-
-      toast.success("Applied merchant override to matching rows.");
-    } catch (error) {
-      console.error("Failed applying merchant override", error);
-      toast.error("Failed to apply merchant override.");
-    }
+    toast.success("Applied merchant override locally. It will be saved on import.");
   };
 
   const selectedTransactions = useMemo(
@@ -301,6 +292,7 @@ export default function ImportPage() {
 
   const handleCancel = () => {
     setTransactions([]);
+    setEmptyParseMessage(null);
     setStep("upload");
   };
 
@@ -309,6 +301,7 @@ export default function ImportPage() {
     setSelectedSourceId(null);
     setSelectedSourceName(null);
     setImportedCount(0);
+    setEmptyParseMessage(null);
     setStep("source");
   };
 
@@ -365,7 +358,13 @@ export default function ImportPage() {
 
       {step === "source" && <ImportSourceSelector onSelect={handleSourceSelect} />}
 
-      {step === "upload" && <ImportUploader onParse={handleParse} />}
+      {step === "upload" && (
+        <ImportUploader
+          onParse={handleParse}
+          onEmptyParse={(message) => setEmptyParseMessage(message || null)}
+          emptyParseMessage={emptyParseMessage}
+        />
+      )}
 
       {step === "preview" && (
         <ImportPreview

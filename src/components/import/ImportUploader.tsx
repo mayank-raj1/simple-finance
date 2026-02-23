@@ -10,9 +10,15 @@ import { toast } from "sonner";
 
 interface ImportUploaderProps {
   onParse: (transactions: ParsedTransaction[]) => void | Promise<void>;
+  onEmptyParse?: (message: string) => void;
+  emptyParseMessage?: string | null;
 }
 
-export function ImportUploader({ onParse }: ImportUploaderProps) {
+export function ImportUploader({
+  onParse,
+  onEmptyParse,
+  emptyParseMessage,
+}: ImportUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -30,15 +36,18 @@ export function ImportUploader({ onParse }: ImportUploaderProps) {
         const transactions = parseCSV(text);
 
         if (transactions.length === 0) {
+          onEmptyParse?.("No parseable transactions found in the uploaded file.");
           toast.error("No valid transactions found in the file.");
           return;
         }
 
         setFileName(file.name);
+        onEmptyParse?.("");
         onParse(transactions);
         toast.success(`Parsed ${transactions.length} transactions`);
       } catch (error) {
         console.error("Error parsing CSV:", error);
+        onEmptyParse?.("Failed to parse file. Please verify the CSV format and try again.");
         toast.error("Failed to parse file. Please check the format.");
       }
     };
@@ -154,6 +163,13 @@ export function ImportUploader({ onParse }: ImportUploaderProps) {
             2025-12-19&nbsp;&nbsp;TIM HORTONS&nbsp;&nbsp;9.47&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4505****4452
           </code>
         </div>
+
+        {emptyParseMessage && (
+          <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+            <p className="text-sm font-medium text-amber-300">No transactions to review</p>
+            <p className="mt-1 text-sm text-amber-200/90">{emptyParseMessage}</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
