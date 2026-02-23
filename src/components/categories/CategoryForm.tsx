@@ -10,7 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CategoryFormData, CategoryClassification } from "@/lib/types/category";
+import {
+  CategoryFormData,
+  CategoryClassification,
+  CategoryType,
+} from "@/lib/types/category";
 
 interface CategoryFormProps {
   open: boolean;
@@ -38,12 +42,14 @@ export function CategoryForm({
   onSubmit,
   classification,
 }: CategoryFormProps) {
+  const derivedType: CategoryType = classification === "income" ? "income" : "variable";
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<CategoryFormData>({
     name: initialData?.name || "",
     color: initialData?.color || COLORS[0],
     icon: initialData?.icon || "tag",
     classification,
+    type: initialData?.type || derivedType,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -55,7 +61,13 @@ export function CategoryForm({
     try {
       await onSubmit(formData);
       onOpenChange(false);
-      setFormData({ name: "", color: COLORS[0], icon: "tag", classification });
+      setFormData({
+        name: "",
+        color: COLORS[0],
+        icon: "tag",
+        classification,
+        type: derivedType,
+      });
     } catch (error) {
       console.error("Failed to save category:", error);
     } finally {
