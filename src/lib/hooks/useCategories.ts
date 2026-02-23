@@ -7,8 +7,10 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
+  reorderCategories,
+  setCategoryActive,
 } from "@/lib/services/categoryService";
-import { Category, CategoryFormData } from "@/lib/types/category";
+import { Category, CategoryFormData, CategoryReorderItem } from "@/lib/types/category";
 
 export function useCategories() {
   const { user } = useAuth();
@@ -53,6 +55,18 @@ export function useCategories() {
     await fetchCategories();
   };
 
+  const reorder = async (items: CategoryReorderItem[]) => {
+    if (!user) throw new Error("Not authenticated");
+    await reorderCategories(user.uid, items);
+    await fetchCategories();
+  };
+
+  const toggleActive = async (id: string, isActive: boolean) => {
+    if (!user) throw new Error("Not authenticated");
+    await setCategoryActive(user.uid, id, isActive);
+    await fetchCategories();
+  };
+
   // Group categories by classification
   const incomeCategories = useMemo(
     () => categories.filter((c) => c.classification === "income"),
@@ -60,6 +74,10 @@ export function useCategories() {
   );
   const expenseCategories = useMemo(
     () => categories.filter((c) => c.classification === "expense"),
+    [categories]
+  );
+  const activeCategories = useMemo(
+    () => categories.filter((category) => category.isActive),
     [categories]
   );
 
@@ -79,6 +97,7 @@ export function useCategories() {
 
   return {
     categories,
+    activeCategories,
     incomeCategories,
     expenseCategories,
     fixedCategories,
@@ -90,5 +109,7 @@ export function useCategories() {
     addCategory,
     editCategory,
     removeCategory,
+    reorder,
+    toggleActive,
   };
 }

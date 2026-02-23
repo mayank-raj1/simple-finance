@@ -8,7 +8,7 @@ import { useTags } from "@/lib/hooks/useTags";
 import { TagList } from "@/components/tags/TagList";
 import { TagForm } from "@/components/tags/TagForm";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { Tag } from "@/lib/types/tag";
+import { Tag, TagFormData } from "@/lib/types/tag";
 import { toast } from "sonner";
 
 export default function TagsPage() {
@@ -37,7 +37,7 @@ export default function TagsPage() {
     }
   };
 
-  const handleSubmit = async (data: any) => {
+  const handleSubmit = async (data: TagFormData) => {
     try {
       if (editingTag) {
         await editTag(editingTag.id, data);

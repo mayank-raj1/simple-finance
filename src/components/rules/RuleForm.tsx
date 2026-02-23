@@ -127,7 +127,14 @@ export function RuleForm({
 
     const conditionText = conditions
       .map((c) => {
-        const fieldName = c.field === "name" ? "name" : "amount";
+        const fieldNameMap: Record<string, string> = {
+          name: "name",
+          cleanedMerchant: "cleaned merchant",
+          importSource: "import source",
+          accountId: "account",
+          amount: "amount",
+        };
+        const fieldName = fieldNameMap[c.field] || c.field;
         const operatorText = c.operator;
         const valueText = c.field === "amount"
           ? `$${((c.value as number) / 100).toFixed(2)}`

@@ -59,27 +59,19 @@ function storePreferences(prefs: LayoutPreferences): void {
 }
 
 export function LayoutProvider({ children }: { children: React.ReactNode }) {
-  // Initialize with default values, will be updated from localStorage on mount
-  const [leftSidebarOpen, setLeftSidebarOpenState] = useState(true);
-  const [rightSidebarOpen, setRightSidebarOpenState] = useState(true);
+  const [leftSidebarOpen, setLeftSidebarOpenState] = useState(
+    () => getStoredPreferences().leftSidebarOpen
+  );
+  const [rightSidebarOpen, setRightSidebarOpenState] = useState(
+    () => getStoredPreferences().rightSidebarOpen
+  );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  // Load preferences from localStorage on mount
-  useEffect(() => {
-    const prefs = getStoredPreferences();
-    setLeftSidebarOpenState(prefs.leftSidebarOpen);
-    setRightSidebarOpenState(prefs.rightSidebarOpen);
-    setMounted(true);
-  }, []);
 
   // Save preferences to localStorage when they change
   useEffect(() => {
-    if (mounted) {
-      storePreferences({ leftSidebarOpen, rightSidebarOpen });
-    }
-  }, [leftSidebarOpen, rightSidebarOpen, mounted]);
+    storePreferences({ leftSidebarOpen, rightSidebarOpen });
+  }, [leftSidebarOpen, rightSidebarOpen]);
 
   const toggleLeftSidebar = useCallback(() => {
     setLeftSidebarOpenState(prev => !prev);

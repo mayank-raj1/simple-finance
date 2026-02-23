@@ -29,6 +29,11 @@ export function TransactionRow({
   const isIncome = transaction.type === "income";
   const date = transaction.date.toDate();
   const { tags } = useTags();
+  const displayMerchant = transaction.cleanedMerchant || transaction.name;
+  const rawDescription =
+    transaction.rawDescription && transaction.rawDescription !== displayMerchant
+      ? transaction.rawDescription
+      : null;
 
   const transactionTags = tags.filter((tag) =>
     transaction.tagIds.includes(tag.id)
@@ -55,10 +60,29 @@ export function TransactionRow({
           <Link
             href={`/transactions/${transaction.id}`}
             className="font-medium text-primary hover:underline"
+            title={rawDescription || undefined}
           >
-            {transaction.name}
+            {displayMerchant}
           </Link>
+          {transaction.categorizationTier && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                transaction.categorizationTier === "green"
+                  ? "bg-green-500/20 text-green-500"
+                  : transaction.categorizationTier === "yellow"
+                    ? "bg-amber-500/20 text-amber-500"
+                    : "bg-red-500/20 text-red-500"
+              }`}
+            >
+              {transaction.categorizationTier}
+            </span>
+          )}
         </div>
+        {rawDescription && (
+          <p className="truncate text-xs text-gray-500" title={rawDescription}>
+            Raw: {rawDescription}
+          </p>
+        )}
         <div className="flex items-center gap-2 text-sm text-gray-400 flex-wrap">
           {transaction.categoryName && (
             <span

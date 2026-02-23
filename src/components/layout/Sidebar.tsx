@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
+  Wallet,
   ArrowLeftRight,
   Upload,
   FolderOpen,
@@ -19,9 +20,10 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
+  { name: "Budget", href: "/budget", icon: Wallet },
   { name: "Transactions", href: "/transactions", icon: ArrowLeftRight },
   { name: "Import CSV", href: "/transactions/import", icon: Upload },
-  { name: "Categories", href: "/categories", icon: FolderOpen },
+  { name: "Categories", href: "/settings/categories", icon: FolderOpen },
   { name: "Tags", href: "/tags", icon: Tag },
   { name: "AI Assistant", href: "/chat", icon: MessageSquare },
   { name: "Settings", href: "/settings", icon: Settings },

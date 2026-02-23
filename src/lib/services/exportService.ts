@@ -1,35 +1,54 @@
-import { getTransactions } from "./transactionService";
-import { getCategories } from "./categoryService";
-import { getTags } from "./tagService";
-import { getBudgets } from "./budgetService";
-import { getRules } from "./ruleService";
 import { Timestamp } from "firebase/firestore";
+import { getCategories } from "./categoryService";
+import { getRules } from "./ruleService";
+import { getTags } from "./tagService";
+import { getTransactions } from "./transactionService";
+import { Transaction } from "../types/transaction";
+
+type SerializableValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | SerializableValue[]
+  | { [key: string]: SerializableValue };
+
+type SerializableRecord = Record<string, SerializableValue>;
 
 export interface ExportData {
   exportedAt: string;
-  transactions: any[];
-  categories: any[];
-  tags: any[];
-  budgets: any[];
-  rules: any[];
+  transactions: SerializableRecord[];
+  categories: SerializableRecord[];
+  tags: SerializableRecord[];
+  rules: SerializableRecord[];
 }
 
-// Helper function to convert Firestore Timestamps to ISO strings
-function convertTimestamps(obj: any): any {
-  if (!obj) return obj;
+function isTimestampLike(value: unknown): value is { toDate: () => Date } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "toDate" in value &&
+    typeof (value as { toDate: unknown }).toDate === "function"
+  );
+}
 
-  const converted: any = { ...obj };
+function convertTimestamps<T extends object>(obj: T): SerializableRecord {
+  const converted: SerializableRecord = { ...obj } as SerializableRecord;
 
   Object.keys(converted).forEach((key) => {
     const value = converted[key];
 
-    if (value && typeof value === "object" && value instanceof Timestamp) {
+    if (value instanceof Timestamp) {
       converted[key] = value.toDate().toISOString();
-    } else if (value && typeof value === "object" && value.toDate) {
+      return;
+    }
+
+    if (isTimestampLike(value)) {
       try {
         converted[key] = value.toDate().toISOString();
-      } catch (e) {
-        // If conversion fails, leave as is
+      } catch {
+        // Leave value as-is if conversion fails.
       }
     }
   });
@@ -38,21 +57,19 @@ function convertTimestamps(obj: any): any {
 }
 
 export async function exportAllData(userId: string): Promise<ExportData> {
-  const [transactions, categories, tags, budgets, rules] = await Promise.all([
+  const [transactions, categories, tags, rules] = await Promise.all([
     getTransactions(userId, {}, 10000),
     getCategories(userId),
     getTags(userId),
-    getBudgets(userId),
     getRules(userId),
   ]);
 
   return {
     exportedAt: new Date().toISOString(),
-    transactions: transactions.map(convertTimestamps),
-    categories: categories.map(convertTimestamps),
-    tags: tags.map(convertTimestamps),
-    budgets: budgets.map(convertTimestamps),
-    rules: rules.map(convertTimestamps),
+    transactions: transactions.map((item) => convertTimestamps(item)),
+    categories: categories.map((item) => convertTimestamps(item)),
+    tags: tags.map((item) => convertTimestamps(item)),
+    rules: rules.map((item) => convertTimestamps(item)),
   };
 }
 
@@ -60,29 +77,39 @@ export function downloadAsJSON(data: ExportData, filename: string): void {
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: "application/json" });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
   URL.revokeObjectURL(url);
 }
 
-export function exportTransactionsAsCSV(transactions: any[]): string {
-  const headers = ["Date", "Description", "Amount", "Type", "Category", "Import Source", "Tags", "Notes"];
-  const rows = transactions.map((t) => {
-    const date = t.date && t.date.toDate ? t.date.toDate().toISOString().split("T")[0] : t.date;
-    const amount = t.amount / 100;
-    const type = t.type === "income" ? "Income" : "Expense";
+export function exportTransactionsAsCSV(transactions: Transaction[]): string {
+  const headers = [
+    "Date",
+    "Description",
+    "Amount",
+    "Type",
+    "Category",
+    "Import Source",
+    "Tags",
+    "Notes",
+  ];
+
+  const rows = transactions.map((transaction) => {
+    const date = transaction.date.toDate().toISOString().split("T")[0];
+    const amount = transaction.amount / 100;
+    const type = transaction.type === "income" ? "Income" : "Expense";
 
     return [
       date,
-      t.name || "",
+      transaction.name || "",
       amount.toFixed(2),
       type,
-      t.categoryName || "",
-      t.importSourceName || "",
-      Array.isArray(t.tagIds) ? t.tagIds.join(", ") : "",
-      t.notes || "",
+      transaction.categoryName || "",
+      transaction.importSourceName || "",
+      Array.isArray(transaction.tagIds) ? transaction.tagIds.join(", ") : "",
+      transaction.notes || "",
     ];
   });
 
@@ -94,9 +121,9 @@ export function exportTransactionsAsCSV(transactions: any[]): string {
 export function downloadAsCSV(csv: string, filename: string): void {
   const blob = new Blob([csv], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
   URL.revokeObjectURL(url);
 }

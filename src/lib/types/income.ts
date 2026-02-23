@@ -23,6 +23,8 @@ export interface ImportSource {
   type: ImportSourceType;
   color: string;
   icon: string;
+  categoryWeights: Record<string, number>;
+  defaultCategory: string | null;
   lastUsedAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -33,4 +35,6 @@ export interface ImportSourceFormData {
   type: ImportSourceType;
   color?: string;
   icon?: string;
+  categoryWeights?: Record<string, number>;
+  defaultCategory?: string | null;
 }

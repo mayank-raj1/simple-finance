@@ -21,6 +21,9 @@ interface ConditionRowProps {
 
 const FIELD_OPTIONS: { value: RuleConditionField; label: string }[] = [
   { value: "name", label: "Transaction Name" },
+  { value: "cleanedMerchant", label: "Cleaned Merchant" },
+  { value: "importSource", label: "Import Source" },
+  { value: "accountId", label: "Import Source (Legacy)" },
   { value: "amount", label: "Amount" },
 ];
 
@@ -41,6 +44,9 @@ export function ConditionRow({ condition, index, onChange, onRemove }: Condition
   const getOperators = () => {
     switch (condition.field) {
       case "name":
+      case "cleanedMerchant":
+      case "importSource":
+      case "accountId":
         return TEXT_OPERATORS;
       case "amount":
         return NUMBER_OPERATORS;
@@ -50,15 +56,12 @@ export function ConditionRow({ condition, index, onChange, onRemove }: Condition
   };
 
   const operators = getOperators();
-
-  // Reset operator if not valid for field
-  const isValidOperator = operators.some(op => op.value === condition.operator);
-  if (!isValidOperator && operators.length > 0) {
-    onChange(index, { ...condition, operator: operators[0].value });
-  }
+  const selectedOperator = operators.some((operator) => operator.value === condition.operator)
+    ? condition.operator
+    : operators[0].value;
 
   const handleFieldChange = (field: RuleConditionField) => {
-    const newOperators = field === "name" ? TEXT_OPERATORS : NUMBER_OPERATORS;
+    const newOperators = field === "amount" ? NUMBER_OPERATORS : TEXT_OPERATORS;
     onChange(index, {
       field,
       operator: newOperators[0].value,
@@ -99,7 +102,7 @@ export function ConditionRow({ condition, index, onChange, onRemove }: Condition
         </SelectContent>
       </Select>
 
-      <Select value={condition.operator} onValueChange={handleOperatorChange}>
+      <Select value={selectedOperator} onValueChange={handleOperatorChange}>
         <SelectTrigger className="w-[150px]">
           <SelectValue />
         </SelectTrigger>

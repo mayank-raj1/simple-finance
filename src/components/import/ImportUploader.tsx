@@ -9,7 +9,7 @@ import { Upload, FileText } from "lucide-react";
 import { toast } from "sonner";
 
 interface ImportUploaderProps {
-  onParse: (transactions: ParsedTransaction[]) => void;
+  onParse: (transactions: ParsedTransaction[]) => void | Promise<void>;
 }
 
 export function ImportUploader({ onParse }: ImportUploaderProps) {

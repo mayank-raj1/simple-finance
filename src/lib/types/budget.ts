@@ -1,29 +1,28 @@
-import { Timestamp } from "firebase/firestore";
+import { Category } from "./category";
 
-export interface BudgetAllocation {
-  categoryId: string;
-  amount: number; // In cents
+export interface BudgetCategoryCalculation {
+  category: Category;
+  spent: number; // cents
+  budgeted: number; // cents
+  utilization: number; // 0..N
+  isOverBudget: boolean;
 }
 
-export interface Budget {
-  id: string;
-  month: number; // 1-12
-  year: number;
-  expectedIncome: number; // In cents
-  allocations: BudgetAllocation[];
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-}
-
-export interface BudgetFormData {
-  month: number;
-  year: number;
-  expectedIncome: number;
-  allocations: BudgetAllocation[];
-}
-
-export interface BudgetWithActuals extends Budget {
-  actualIncome: number;
-  actualExpenses: number;
-  categoryActuals: Record<string, number>; // categoryId -> actual spending
+export interface BudgetCalculationResult {
+  monthKey: string;
+  income: number; // cents
+  totalSpent: number; // cents
+  totalBudgeted: number; // cents
+  remaining: number; // cents
+  savings: number; // cents
+  overallUtilization: number; // 0..N
+  exceedsIncome: boolean;
+  categories: {
+    fixed: BudgetCategoryCalculation[];
+    variable: BudgetCategoryCalculation[];
+    financial: BudgetCategoryCalculation[];
+    income: BudgetCategoryCalculation[];
+    other: BudgetCategoryCalculation[];
+  };
+  unbudgeted: BudgetCategoryCalculation[];
 }

@@ -25,39 +25,31 @@ export function useRules() {
 
   useEffect(() => {
     if (!user) {
-      setLoading(false);
       return;
     }
 
-    try {
-      const rulesRef = collection(getDb(), "users", user.uid, "rules");
-      const q = query(rulesRef, orderBy("order", "asc"));
+    const rulesRef = collection(getDb(), "users", user.uid, "rules");
+    const q = query(rulesRef, orderBy("order", "asc"));
 
-      // Set up real-time listener
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          const rulesData = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          })) as Rule[];
-          setRules(rulesData);
-          setLoading(false);
-          setError(null);
-        },
-        (err) => {
-          console.error("Error fetching rules:", err);
-          setError(err as Error);
-          setLoading(false);
-        }
-      );
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const rulesData = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Rule[];
+        setRules(rulesData);
+        setLoading(false);
+        setError(null);
+      },
+      (err) => {
+        console.error("Error fetching rules:", err);
+        setError(err as Error);
+        setLoading(false);
+      }
+    );
 
-      return () => unsubscribe();
-    } catch (err) {
-      console.error("Error setting up rules listener:", err);
-      setError(err as Error);
-      setLoading(false);
-    }
+    return () => unsubscribe();
   }, [user]);
 
   const addRule = async (data: RuleFormData) => {
@@ -81,8 +73,8 @@ export function useRules() {
   };
 
   return {
-    rules,
-    loading,
+    rules: user ? rules : [],
+    loading: user ? loading : false,
     error,
     addRule,
     editRule,

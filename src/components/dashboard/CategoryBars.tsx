@@ -1,54 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useAuth } from "@/contexts/AuthContext";
-import { getSpendingByCategory } from "@/lib/services/transactionService";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-interface CategorySpending {
-  categoryId: string;
-  categoryName: string;
-  categoryColor: string;
-  total: number;
-}
+import { useBudget } from "@/lib/hooks/useBudget";
+import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 
 export function CategoryBars() {
-  const { user } = useAuth();
-  const [data, setData] = useState<CategorySpending[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { budget, loading } = useBudget();
 
-  useEffect(() => {
-    async function fetch() {
-      if (!user) return;
-
-      try {
-        const now = new Date();
-        const result = await getSpendingByCategory(
-          user.uid,
-          now.getFullYear(),
-          now.getMonth() + 1
-        );
-        setData(result);
-      } catch (err) {
-        console.error("Failed to fetch spending by category:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetch();
-  }, [user]);
-
-  if (loading) {
+  if (loading || !budget) {
     return (
       <Card className="bg-container shadow-border-xs">
         <CardHeader>
-          <CardTitle className="text-base">Spending by Category</CardTitle>
+          <CardTitle className="text-base">Budget Status</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="animate-pulse h-8 bg-gray-800 rounded" />
+            {[1, 2, 3].map((item) => (
+              <div key={item} className="h-9 animate-pulse rounded bg-muted" />
             ))}
           </div>
         </CardContent>
@@ -56,66 +24,41 @@ export function CategoryBars() {
     );
   }
 
-  if (data.length === 0) {
-    return (
-      <Card className="bg-container shadow-border-xs">
-        <CardHeader>
-          <CardTitle className="text-base">Spending by Category</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-gray-400 text-center py-4">
-            No expenses this month
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+  const expenseCategories = [
+    ...budget.categories.fixed,
+    ...budget.categories.variable,
+    ...budget.categories.financial,
+  ].filter((item) => item.category.classification === "expense");
 
-  const maxAmount = data[0]?.total || 1;
+  const onTrackCount = expenseCategories.filter((item) => item.utilization <= 1).length;
 
   return (
     <Card className="bg-container shadow-border-xs">
       <CardHeader>
-        <CardTitle className="text-base">Spending by Category</CardTitle>
+        <CardTitle className="text-base">Budget Status</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="space-y-3">
-          {data.slice(0, 8).map((item) => {
-            const percentage = (item.total / maxAmount) * 100;
-            const displayAmount = (item.total / 100).toLocaleString("en-US", {
-              style: "currency",
-              currency: "USD",
-            });
-
-            return (
-              <div key={item.categoryId}>
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: item.categoryColor }}
-                    />
-                    <span className="text-sm text-gray-300">
-                      {item.categoryName}
-                    </span>
-                  </div>
-                  <span className="text-sm font-medium text-gray-300">
-                    {displayAmount}
-                  </span>
-                </div>
-                <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${percentage}%`,
-                      backgroundColor: item.categoryColor,
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+      <CardContent className="space-y-3">
+        <div className="rounded-md bg-muted/40 px-3 py-2 text-sm">
+          {onTrackCount} of {expenseCategories.length} categories on track
         </div>
+
+        {expenseCategories.slice(0, 6).map((item) => {
+          const percent = Math.min(item.utilization * 100, 200);
+          const color = item.utilization > 1 ? "bg-red-500" : item.utilization >= 0.7 ? "bg-amber-500" : "bg-green-500";
+          return (
+            <div key={item.category.id} className="space-y-1">
+              <div className="flex items-center justify-between text-sm">
+                <span className="truncate">{item.category.name}</span>
+                <span>
+                  <MoneyDisplay amount={item.spent} /> / <MoneyDisplay amount={item.budgeted} />
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div className={`h-full ${color}`} style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
   );

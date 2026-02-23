@@ -3,7 +3,7 @@
  */
 
 import { DateFormat, DateFormatDetectionResult } from '@/lib/types/csvImport';
-import { parse, isValid } from 'date-fns';
+import { parse, isValid, format as formatDate } from 'date-fns';
 
 const DATE_FORMAT_PATTERNS: Record<DateFormat, string> = {
   [DateFormat.MM_DD_YYYY]: 'MM/dd/yyyy',
@@ -83,9 +83,5 @@ export function getDateFnsPattern(format: DateFormat): string {
  */
 export function formatDateWithFormat(date: Date, format: DateFormat): string {
   const pattern = DATE_FORMAT_PATTERNS[format];
-  try {
-    return require('date-fns').format(date, pattern);
-  } catch {
-    return date.toLocaleDateString();
-  }
+  return formatDate(date, pattern);
 }

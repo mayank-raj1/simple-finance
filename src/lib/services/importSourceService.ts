@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import { ImportSource, ImportSourceFormData } from "../types/income";
+import { ParsedTransaction } from "../types/import";
 
 function getSourcesRef(userId: string) {
   return collection(getDb(), "users", userId, "importSources");
@@ -22,10 +23,15 @@ export async function getImportSources(userId: string): Promise<ImportSource[]> 
   const q = query(ref, orderBy("createdAt", "desc"));
   const snapshot = await getDocs(q);
 
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  })) as ImportSource[];
+  return snapshot.docs.map((doc) => {
+    const data = doc.data() as Partial<ImportSource>;
+    return {
+      id: doc.id,
+      ...data,
+      categoryWeights: data.categoryWeights || {},
+      defaultCategory: data.defaultCategory ?? null,
+    } as ImportSource;
+  });
 }
 
 export async function getImportSource(
@@ -37,7 +43,13 @@ export async function getImportSource(
 
   if (!snapshot.exists()) return null;
 
-  return { id: snapshot.id, ...snapshot.data() } as ImportSource;
+  const data = snapshot.data() as Partial<ImportSource>;
+  return {
+    id: snapshot.id,
+    ...data,
+    categoryWeights: data.categoryWeights || {},
+    defaultCategory: data.defaultCategory ?? null,
+  } as ImportSource;
 }
 
 export async function createImportSource(
@@ -50,6 +62,8 @@ export async function createImportSource(
     type: data.type,
     color: data.color || "#6B7280",
     icon: data.icon || "credit-card",
+    categoryWeights: data.categoryWeights || {},
+    defaultCategory: data.defaultCategory ?? null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -72,6 +86,12 @@ export async function updateImportSource(
   if (data.type !== undefined) updateData.type = data.type;
   if (data.color !== undefined) updateData.color = data.color;
   if (data.icon !== undefined) updateData.icon = data.icon;
+  if (data.categoryWeights !== undefined) {
+    updateData.categoryWeights = data.categoryWeights;
+  }
+  if (data.defaultCategory !== undefined) {
+    updateData.defaultCategory = data.defaultCategory;
+  }
 
   await updateDoc(docRef, updateData);
 }
@@ -91,6 +111,34 @@ export async function touchImportSourceLastUsed(
   const docRef = doc(getDb(), "users", userId, "importSources", sourceId);
   await updateDoc(docRef, {
     lastUsedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function applyImportSourceLearning(
+  userId: string,
+  sourceId: string,
+  importedTransactions: ParsedTransaction[]
+): Promise<void> {
+  const source = await getImportSource(userId, sourceId);
+  if (!source) return;
+
+  const nextWeights: Record<string, number> = {
+    ...(source.categoryWeights || {}),
+  };
+
+  for (const transaction of importedTransactions) {
+    if (!transaction.selected || !transaction.categoryId) continue;
+    nextWeights[transaction.categoryId] = (nextWeights[transaction.categoryId] || 0) + 1;
+  }
+
+  const defaultCategory =
+    Object.entries(nextWeights).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+
+  const docRef = doc(getDb(), "users", userId, "importSources", sourceId);
+  await updateDoc(docRef, {
+    categoryWeights: nextWeights,
+    defaultCategory,
     updatedAt: serverTimestamp(),
   });
 }
