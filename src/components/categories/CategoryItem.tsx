@@ -1,65 +1,149 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Category } from "@/lib/types/category";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { GripVertical, Pencil, Trash2 } from "lucide-react";
+import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
+import { Input } from "@/components/ui/input";
 
 interface CategoryItemProps {
   category: Category;
   onEdit?: (category: Category) => void;
   onDelete?: (id: string) => void;
+  onToggleActive?: (id: string, isActive: boolean) => void;
+  onBudgetAmountCommit?: (id: string, budgetAmount: number) => void | Promise<void>;
+  draggable?: boolean;
+  onDragStart?: (id: string) => void;
+  onDragOver?: (id: string) => void;
+  onDrop?: () => void;
 }
 
-export function CategoryItem({ category, onEdit, onDelete }: CategoryItemProps) {
+export function CategoryItem({
+  category,
+  onEdit,
+  onDelete,
+  onToggleActive,
+  onBudgetAmountCommit,
+  draggable = false,
+  onDragStart,
+  onDragOver,
+  onDrop,
+}: CategoryItemProps) {
+  const canDelete = !category.isDefault && onDelete;
+  const [budgetDraft, setBudgetDraft] = useState((category.budgetAmount / 100).toFixed(2));
+
+  useEffect(() => {
+    setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+  }, [category.budgetAmount]);
+
+  const handleBudgetCommit = async () => {
+    if (!onBudgetAmountCommit) return;
+    const parsed = Number.parseFloat(budgetDraft);
+    if (!Number.isFinite(parsed)) {
+      setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+      return;
+    }
+
+    const normalized = Math.max(0, Math.round(parsed * 100) / 100);
+    const current = Math.round(category.budgetAmount) / 100;
+    setBudgetDraft(normalized.toFixed(2));
+    if (normalized === current) return;
+    try {
+      await onBudgetAmountCommit(category.id, normalized);
+    } catch {
+      setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+    }
+  };
+
   return (
-    <div className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors group">
-      <div className="flex items-center gap-3">
-        <div
-          className="h-8 w-8 rounded-full flex items-center justify-center"
-          style={{ backgroundColor: `${category.color}20` }}
-        >
-          <div
-            className="h-3 w-3 rounded-full"
-            style={{ backgroundColor: category.color }}
-          />
-        </div>
-        <span className="font-medium">{category.name}</span>
+    <div
+      draggable={draggable}
+      onDragStart={() => onDragStart?.(category.id)}
+      onDragOver={(event) => {
+        event.preventDefault();
+        onDragOver?.(category.id);
+      }}
+      onDrop={() => onDrop?.()}
+      className="flex items-center gap-3 rounded-lg border p-3"
+    >
+      <button
+        type="button"
+        className="cursor-grab text-muted-foreground"
+        aria-label="Drag to reorder"
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+
+      <div
+        className="flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold"
+        style={{ backgroundColor: `${category.color}20`, color: category.color }}
+      >
+        {category.icon.slice(0, 2).toUpperCase()}
       </div>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-            <MoreHorizontal className="h-4 w-4" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <p className="truncate font-medium">{category.name}</p>
+          {category.isDefault && <Badge variant="outline">Default</Badge>}
+          <Badge variant="secondary">{category.type}</Badge>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>Budget:</span>
+          <MoneyDisplay amount={category.budgetAmount} />
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          <label htmlFor={`budget-${category.id}`} className="text-xs text-muted-foreground">
+            Inline budget
+          </label>
+          <Input
+            id={`budget-${category.id}`}
+            type="number"
+            step="0.01"
+            min="0"
+            value={budgetDraft}
+            onChange={(event) => setBudgetDraft(event.target.value)}
+            onBlur={() => {
+              void handleBudgetCommit();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void handleBudgetCommit();
+              }
+              if (event.key === "Escape") {
+                setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+              }
+            }}
+            className="h-7 w-28 text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Switch
+          checked={category.isActive}
+          onCheckedChange={(checked) => onToggleActive?.(category.id, checked)}
+        />
+
+        {onEdit && (
+          <Button variant="ghost" size="icon" onClick={() => onEdit(category)}>
+            <Pencil className="h-4 w-4" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {onEdit && (
-            <DropdownMenuItem onClick={() => onEdit(category)}>
-              <Pencil className="mr-2 h-4 w-4" />
-              Edit
-            </DropdownMenuItem>
-          )}
-          {onDelete && (
-            <DropdownMenuItem
-              className="text-red-600"
-              onClick={() => onDelete(category.id)}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        )}
+
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => canDelete && onDelete(category.id)}
+          disabled={!canDelete}
+          className={!canDelete ? "opacity-40" : "text-red-600 hover:text-red-700"}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
     </div>
   );
 }

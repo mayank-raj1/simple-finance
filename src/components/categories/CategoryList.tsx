@@ -7,15 +7,25 @@ interface CategoryListProps {
   categories: Category[];
   onEdit?: (category: Category) => void;
   onDelete?: (id: string) => void;
+  onToggleActive?: (id: string, isActive: boolean) => void;
+  onBudgetAmountCommit?: (id: string, budgetAmount: number) => void | Promise<void>;
+  onDragStart?: (id: string) => void;
+  onDragOver?: (id: string) => void;
+  onDrop?: () => void;
 }
 
-export function CategoryList({ categories, onEdit, onDelete }: CategoryListProps) {
+export function CategoryList({
+  categories,
+  onEdit,
+  onDelete,
+  onToggleActive,
+  onBudgetAmountCommit,
+  onDragStart,
+  onDragOver,
+  onDrop,
+}: CategoryListProps) {
   if (categories.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground text-center py-4">
-        No categories in this group
-      </p>
-    );
+    return <p className="py-4 text-center text-sm text-muted-foreground">No categories in this group</p>;
   }
 
   return (
@@ -26,6 +36,12 @@ export function CategoryList({ categories, onEdit, onDelete }: CategoryListProps
           category={category}
           onEdit={onEdit}
           onDelete={onDelete}
+          onToggleActive={onToggleActive}
+          onBudgetAmountCommit={onBudgetAmountCommit}
+          draggable
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
         />
       ))}
     </div>
