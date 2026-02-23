@@ -1,6 +1,32 @@
 import { Timestamp } from "firebase/firestore";
+import { z } from "zod";
 
-export type MerchantMappingSource = "memory" | "ai" | "user" | "fallback";
+export const merchantMappingSourceSchema = z.enum([
+  "memory",
+  "ai",
+  "user_override",
+  "fallback",
+]);
+export type MerchantMappingSource = z.infer<typeof merchantMappingSourceSchema>;
+
+const timestampLikeSchema = z.custom<Timestamp>(
+  (value) => value instanceof Timestamp || (typeof value === "object" && value !== null),
+  "Expected Firestore Timestamp"
+);
+
+export const merchantMappingSchema = z.object({
+  id: z.string().min(1),
+  rawPattern: z.string().min(1),
+  cleanedName: z.string().min(1),
+  category: z.string().nullable(),
+  subcategory: z.string().nullable(),
+  confidence: z.number().min(0).max(1),
+  source: merchantMappingSourceSchema,
+  useCount: z.number().nonnegative(),
+  lastUsed: timestampLikeSchema,
+  createdAt: timestampLikeSchema,
+  updatedAt: timestampLikeSchema,
+});
 
 export interface MerchantMapping {
   id: string;
@@ -15,6 +41,15 @@ export interface MerchantMapping {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
+
+export const merchantMappingInputSchema = z.object({
+  rawPattern: z.string().min(1),
+  cleanedName: z.string().min(1),
+  category: z.string().nullable().optional(),
+  subcategory: z.string().nullable().optional(),
+  confidence: z.number().min(0).max(1),
+  source: merchantMappingSourceSchema,
+});
 
 export interface MerchantMappingInput {
   rawPattern: string;

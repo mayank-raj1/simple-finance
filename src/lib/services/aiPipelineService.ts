@@ -1,6 +1,7 @@
 import "server-only";
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { z } from "zod";
 import {
   CleanupBatchItem,
   ConfidenceTier,
@@ -9,6 +10,7 @@ import {
 import {
   applyMerchantOverrideToTransactions,
   getMerchantMappingByPattern,
+  listMerchantMappings,
   markMerchantMappingUsed,
   normalizeMerchantPattern,
   upsertMerchantMapping,
@@ -18,6 +20,16 @@ interface GeminiCleanupResponse {
   cleanedName: string;
   confidence?: number;
 }
+
+const geminiBatchCleanupResponseSchema = z.object({
+  results: z.array(
+    z.object({
+      id: z.string(),
+      cleanedName: z.string().optional(),
+      confidence: z.number().min(0).max(1).optional(),
+    })
+  ),
+});
 
 let geminiClient: GoogleGenerativeAI | null = null;
 
@@ -69,11 +81,47 @@ function stripCodeFence(value: string): string {
     .trim();
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function truncateForPrompt(value: string, maxLength: number = 200): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) return trimmed;
+  return `${trimmed.slice(0, maxLength)}…`;
+}
+
 async function runGeminiPrompt<T>(prompt: string): Promise<T> {
   const model = getGeminiClient().getGenerativeModel({ model: "gemini-1.5-flash" });
   const result = await model.generateContent(prompt);
   const text = stripCodeFence(result.response.text());
   return JSON.parse(text) as T;
+}
+
+async function runGeminiPromptWithRetry<T>(prompt: string, attempts: number = 3): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await runGeminiPrompt<T>(prompt);
+    } catch (error) {
+      lastError = error;
+      if (attempt >= attempts) break;
+      await sleep(200 * 2 ** (attempt - 1));
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Gemini request failed.");
+}
+
+async function getMerchantConsistencyContext(userId: string): Promise<string> {
+  const mappings = await listMerchantMappings(userId, 25);
+  if (mappings.length === 0) return "No prior merchant mappings.";
+
+  return mappings
+    .slice(0, 25)
+    .map((mapping) => `${mapping.rawPattern} -> ${mapping.cleanedName}`)
+    .join("\n");
 }
 
 export async function cleanupMerchant(
@@ -96,7 +144,7 @@ export async function cleanupMerchant(
       category: options.categoryId ?? null,
       subcategory: null,
       confidence: 1,
-      source: "user",
+      source: "user_override",
     });
 
     let affectedTransactions = 0;
@@ -115,7 +163,7 @@ export async function cleanupMerchant(
       cleanedName,
       confidence: 1,
       tier: "green",
-      source: "user",
+      source: "user_override",
       categoryId: options.categoryId ?? null,
       subcategory: null,
       affectedTransactions,
@@ -144,10 +192,14 @@ export async function cleanupMerchant(
 
   if (process.env.GEMINI_API_KEY) {
     try {
+      const consistencyContext = await getMerchantConsistencyContext(userId);
       const prompt = `You normalize raw bank transaction descriptions into merchant names.
 Return JSON only: {"cleanedName": "...", "confidence": 0.0-1.0}
 
-Input: "${rawDescription}"
+Input: "${truncateForPrompt(rawDescription)}"
+
+Previously cleaned merchants (for consistency):
+${consistencyContext}
 
 Rules:
 - Remove store numbers, city/state suffixes, phone numbers, and noise.
@@ -155,7 +207,7 @@ Rules:
 - Use title case.
 - Confidence should reflect certainty that merchant identity is correct.`;
 
-      const ai = await runGeminiPrompt<GeminiCleanupResponse>(prompt);
+      const ai = await runGeminiPromptWithRetry<GeminiCleanupResponse>(prompt);
       if (ai.cleanedName?.trim()) {
         cleanedName = ai.cleanedName.trim();
         confidence = clampConfidence(ai.confidence, 0.7);
@@ -192,13 +244,165 @@ export async function cleanupMerchantBatch(
   items: CleanupBatchItem[]
 ): Promise<Record<string, MerchantCleanupResult>> {
   const results: Record<string, MerchantCleanupResult> = {};
+  const dedupedByPattern = new Map<string, CleanupBatchItem>();
 
   for (const item of items) {
-    results[item.id] = await cleanupMerchant(userId, item.rawDescription, {
-      overrideCleanedName: item.overrideCleanedName,
-      categoryId: item.categoryId,
-      applyToExistingTransactions: item.applyToExistingTransactions,
+    const rawPattern = normalizeMerchantPattern(item.rawDescription);
+    if (!rawPattern) {
+      results[item.id] = {
+        rawDescription: item.rawDescription,
+        rawPattern: "",
+        cleanedName: item.rawDescription.trim(),
+        confidence: 0,
+        tier: "red",
+        source: "fallback",
+        categoryId: item.categoryId ?? null,
+        subcategory: null,
+      };
+      continue;
+    }
+
+    if (item.overrideCleanedName) {
+      results[item.id] = await cleanupMerchant(userId, item.rawDescription, {
+        overrideCleanedName: item.overrideCleanedName,
+        categoryId: item.categoryId,
+        applyToExistingTransactions: item.applyToExistingTransactions,
+      });
+      continue;
+    }
+
+    if (!dedupedByPattern.has(rawPattern)) {
+      dedupedByPattern.set(rawPattern, item);
+    }
+  }
+
+  const unresolved: Array<CleanupBatchItem & { rawPattern: string }> = [];
+  for (const item of dedupedByPattern.values()) {
+    const rawPattern = normalizeMerchantPattern(item.rawDescription);
+    const mapping = await getMerchantMappingByPattern(userId, rawPattern);
+    if (mapping) {
+      const confidence = clampConfidence(mapping.confidence, 0.9);
+      await markMerchantMappingUsed(userId, mapping.id);
+      results[item.id] = {
+        rawDescription: item.rawDescription,
+        rawPattern,
+        cleanedName: mapping.cleanedName,
+        confidence,
+        tier: getConfidenceTier(confidence),
+        source: "memory",
+        categoryId: mapping.category,
+        subcategory: mapping.subcategory,
+      };
+      continue;
+    }
+    unresolved.push({ ...item, rawPattern });
+  }
+
+  const consistencyContext = process.env.GEMINI_API_KEY
+    ? await getMerchantConsistencyContext(userId)
+    : "No prior merchant mappings.";
+
+  for (let i = 0; i < unresolved.length; i += 50) {
+    const chunk = unresolved.slice(i, i + 50);
+    const chunkResults = await runCleanupBatchChunk(userId, chunk, consistencyContext);
+    for (const [itemId, value] of Object.entries(chunkResults)) {
+      results[itemId] = value;
+    }
+  }
+
+  for (const item of items) {
+    if (results[item.id]) continue;
+    const rawPattern = normalizeMerchantPattern(item.rawDescription);
+    results[item.id] = {
+      rawDescription: item.rawDescription,
+      rawPattern,
+      cleanedName: heuristicallyCleanMerchant(item.rawDescription),
+      confidence: 0.35,
+      tier: "red",
+      source: "fallback",
+      categoryId: item.categoryId ?? null,
+      subcategory: null,
+    };
+  }
+
+  return results;
+}
+
+async function runCleanupBatchChunk(
+  userId: string,
+  chunk: Array<CleanupBatchItem & { rawPattern: string }>,
+  consistencyContext: string
+): Promise<Record<string, MerchantCleanupResult>> {
+  const results: Record<string, MerchantCleanupResult> = {};
+  if (chunk.length === 0) return results;
+
+  let aiById = new Map<string, { cleanedName: string; confidence: number }>();
+
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const prompt = `You normalize raw bank transaction descriptions into merchant names.
+Return JSON only:
+{"results":[{"id":"...", "cleanedName":"...", "confidence":0.0-1.0}]}
+
+Previously cleaned merchants (for consistency):
+${consistencyContext}
+
+Transactions:
+${chunk
+  .map((item) => `- id=${item.id} raw="${truncateForPrompt(item.rawDescription)}"`)
+  .join("\n")}
+
+Rules:
+- Return one result for each input id, in any order.
+- Use title case cleaned merchant names.
+- Remove store numbers, city/state suffixes, phone numbers, and noise.
+- If uncertain, return a best-effort cleanedName with low confidence.`;
+
+      const parsed = geminiBatchCleanupResponseSchema.parse(
+        await runGeminiPromptWithRetry<unknown>(prompt)
+      );
+
+      aiById = new Map(
+        parsed.results
+          .filter((item) => item.id && item.cleanedName?.trim())
+          .map((item) => [
+            item.id,
+            {
+              cleanedName: item.cleanedName!.trim(),
+              confidence: clampConfidence(item.confidence, 0.7),
+            },
+          ])
+      );
+    } catch {
+      // Graceful fallback to heuristic cleanup for the whole chunk.
+    }
+  }
+
+  for (const item of chunk) {
+    const ai = aiById.get(item.id);
+    const cleanedName = ai?.cleanedName || heuristicallyCleanMerchant(item.rawDescription);
+    const confidence = ai?.confidence ?? 0.35;
+    const source: MerchantCleanupResult["source"] = ai ? "ai" : "fallback";
+
+    await upsertMerchantMapping(userId, {
+      rawPattern: item.rawPattern,
+      cleanedName,
+      category: item.categoryId ?? null,
+      subcategory: null,
+      confidence,
+      source,
     });
+
+    results[item.id] = {
+      rawDescription: item.rawDescription,
+      rawPattern: item.rawPattern,
+      cleanedName,
+      confidence,
+      tier: getConfidenceTier(confidence),
+      source,
+      categoryId: item.categoryId ?? null,
+      subcategory: null,
+    };
   }
 
   return results;

@@ -1,23 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
 import { cleanupMerchant } from "@/lib/services/aiPipelineService";
-
-interface CleanupRequestBody {
-  userId: string;
-  rawDescription: string;
-  overrideCleanedName?: string;
-  categoryId?: string | null;
-  applyToExistingTransactions?: boolean;
-}
+import { cleanupRequestSchema } from "@/lib/types/aiImport";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as CleanupRequestBody;
-    if (!body.userId || !body.rawDescription) {
-      return NextResponse.json(
-        { error: "userId and rawDescription are required." },
-        { status: 400 }
-      );
-    }
+    const body = cleanupRequestSchema.parse(await request.json());
 
     const result = await cleanupMerchant(body.userId, body.rawDescription, {
       overrideCleanedName: body.overrideCleanedName,
@@ -27,6 +15,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        { error: "Invalid cleanup request.", details: error.flatten() },
+        { status: 400 }
+      );
+    }
     console.error("Merchant cleanup failed", error);
     return NextResponse.json({ error: "Merchant cleanup failed." }, { status: 500 });
   }
