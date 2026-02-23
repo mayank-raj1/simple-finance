@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   collection,
@@ -17,46 +17,39 @@ import {
 import { Tag, TagFormData } from "@/lib/types/tag";
 
 export function useTags() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     if (!user) {
-      setLoading(false);
       return;
     }
 
-    try {
-      const tagsRef = collection(getDb(), "users", user.uid, "tags");
-      const q = query(tagsRef, orderBy("name", "asc"));
+    const tagsRef = collection(getDb(), "users", user.uid, "tags");
+    const q = query(tagsRef, orderBy("name", "asc"));
 
-      // Set up real-time listener
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          const tagsData = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          })) as Tag[];
-          setTags(tagsData);
-          setLoading(false);
-          setError(null);
-        },
-        (err) => {
-          console.error("Error fetching tags:", err);
-          setError(err as Error);
-          setLoading(false);
-        }
-      );
+    // Set up real-time listener
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const tagsData = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Tag[];
+        setTags(tagsData);
+        setLoading(false);
+        setError(null);
+      },
+      (err) => {
+        console.error("Error fetching tags:", err);
+        setError(err as Error);
+        setLoading(false);
+      }
+    );
 
-      return () => unsubscribe();
-    } catch (err) {
-      console.error("Error setting up tags listener:", err);
-      setError(err as Error);
-      setLoading(false);
-    }
+    return () => unsubscribe();
   }, [user]);
 
   const addTag = async (data: TagFormData) => {
@@ -76,7 +69,7 @@ export function useTags() {
 
   return {
     tags,
-    loading,
+    loading: authLoading || (user ? loading : false),
     error,
     addTag,
     editTag,

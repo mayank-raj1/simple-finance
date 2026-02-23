@@ -26,11 +26,15 @@ function getTransactionsRef(userId: string) {
 export async function getTransactions(
   userId: string,
   filters?: TransactionFilters,
-  limitCount: number = 50
+  limitCount: number | null = 50
 ): Promise<Transaction[]> {
   const transactionsRef = getTransactionsRef(userId);
 
-  let q = query(transactionsRef, orderBy("date", "desc"), limit(limitCount));
+  let q = query(transactionsRef, orderBy("date", "desc"));
+
+  if (limitCount !== null) {
+    q = query(q, limit(limitCount));
+  }
 
   if (filters?.importSourceId) {
     q = query(q, where("importSourceId", "==", filters.importSourceId));
@@ -121,9 +125,16 @@ export async function updateTransaction(
   if (data.notes !== undefined) updateData.notes = data.notes;
   if (data.type !== undefined) updateData.type = data.type;
   if (data.categoryId !== undefined) {
-    updateData.categoryId = data.categoryId;
-    if (categoryName) updateData.categoryName = categoryName;
-    if (categoryColor) updateData.categoryColor = categoryColor;
+    const normalizedCategoryId = data.categoryId || null;
+    updateData.categoryId = normalizedCategoryId;
+
+    if (!normalizedCategoryId) {
+      updateData.categoryName = null;
+      updateData.categoryColor = null;
+    } else {
+      updateData.categoryName = categoryName || null;
+      updateData.categoryColor = categoryColor || null;
+    }
   }
   if (data.tagIds !== undefined) updateData.tagIds = data.tagIds;
   if (data.date !== undefined) updateData.date = Timestamp.fromDate(data.date);
@@ -201,7 +212,7 @@ export async function getMonthlyTotals(
   const transactions = await getTransactions(userId, {
     startDate,
     endDate,
-  });
+  }, null);
 
   const totals = transactions.reduce(
     (acc, tx) => {
