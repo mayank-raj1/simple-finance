@@ -1,6 +1,11 @@
 import { Timestamp } from "firebase/firestore";
 
-export type RuleConditionField = "name" | "amount" | "accountId";
+export type RuleConditionField =
+  | "name"
+  | "cleanedMerchant"
+  | "amount"
+  | "importSource"
+  | "accountId";
 export type RuleConditionOperator = "contains" | "equals" | "startsWith" | "endsWith" | "greaterThan" | "lessThan";
 
 export interface RuleCondition {

@@ -113,9 +113,11 @@ export default function ImportPage() {
       const withRules: ParsedTransaction[] = withAiCategories.map((transaction) => {
         const ruleResults = applyRules(
           {
-            name: transaction.cleanedMerchant || transaction.name,
+            name: transaction.name,
+            cleanedMerchant: transaction.cleanedMerchant,
             amount: Math.abs(transaction.amount),
-            accountId: selectedSourceId || "",
+            importSource: selectedSourceName || selectedSourceId || undefined,
+            accountId: selectedSourceId || undefined,
           },
           rules
         );

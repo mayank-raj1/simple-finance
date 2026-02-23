@@ -17,6 +17,7 @@ import {
 import { db as getDb } from "../firebase/config";
 import { Transaction, TransactionFormData, TransactionFilters } from "../types/transaction";
 import { ParsedTransaction } from "../types/import";
+import { getCategories } from "./categoryService";
 
 function getTransactionsRef(userId: string) {
   return collection(getDb(), "users", userId, "transactions");
@@ -131,6 +132,42 @@ export async function updateTransaction(
     updateData.amount = Math.abs(data.amount) * 100;
   }
 
+  if (data.importSourceId !== undefined) {
+    updateData.importSourceId = data.importSourceId || null;
+  }
+
+  await updateDoc(transactionRef, updateData);
+}
+
+export async function updateTransactionMerchantDetails(
+  userId: string,
+  transactionId: string,
+  details: {
+    rawDescription?: string;
+    cleanedMerchant?: string;
+    categoryId?: string | null;
+  }
+): Promise<void> {
+  const transactionRef = doc(getDb(), "users", userId, "transactions", transactionId);
+  const updateData: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (details.rawDescription !== undefined) {
+    updateData.rawDescription = details.rawDescription || null;
+  }
+
+  if (details.cleanedMerchant !== undefined) {
+    updateData.cleanedMerchant = details.cleanedMerchant || null;
+    if (details.cleanedMerchant) {
+      updateData.name = details.cleanedMerchant;
+    }
+  }
+
+  if (details.categoryId !== undefined) {
+    updateData.categoryId = details.categoryId || null;
+  }
+
   await updateDoc(transactionRef, updateData);
 }
 
@@ -232,6 +269,8 @@ export async function createBulkTransactions(
 ): Promise<{ imported: number }> {
   const db = getDb();
   const transactionsRef = getTransactionsRef(userId);
+  const categories = await getCategories(userId);
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
 
   const selectedTransactions = transactions.filter((t) => t.selected);
 
@@ -251,21 +290,30 @@ export async function createBulkTransactions(
 
     batchTransactions.forEach((tx) => {
       const newDocRef = doc(transactionsRef);
+      const normalizedCategoryId = tx.categoryId || null;
+      const category = normalizedCategoryId ? categoryById.get(normalizedCategoryId) : null;
+      const cleanedMerchant = tx.cleanedMerchant || tx.name;
+      const rawDescription = tx.rawDescription || tx.name;
 
       batch.set(newDocRef, {
         type: tx.type,
-        name: tx.name,
+        name: cleanedMerchant,
         amount: Math.abs(tx.amount), // Store positive cents
         currency: "USD",
         date: Timestamp.fromDate(tx.date),
-        categoryId: tx.categoryId || null,
+        categoryId: normalizedCategoryId,
         tagIds: tx.tagIds || [],
         notes: tx.notes || null,
         excluded: false,
+        rawDescription,
+        cleanedMerchant,
+        categorizationConfidence: tx.categorizationConfidence ?? null,
+        categorizationTier: tx.categorizationTier ?? null,
+        categorizationSource: tx.categorizationSource ?? null,
         importSourceId: importSourceId || null,
         importSourceName: importSourceName || null,
-        categoryName: null,
-        categoryColor: null,
+        categoryName: category?.name || null,
+        categoryColor: category?.color || null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
