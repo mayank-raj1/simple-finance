@@ -5,9 +5,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
   PieChart,
-  Wallet,
   CreditCard,
-  Map,
   MessageSquare,
   HelpCircle,
   Settings,
@@ -22,20 +20,16 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
-import { useLayout } from '@/contexts/LayoutContext';
 
 const mainNavItems = [
   { name: 'Dashboard', href: '/', icon: PieChart },
-  { name: 'Accounts', href: '/accounts', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: CreditCard },
-  { name: 'Budgets', href: '/budgets', icon: Map },
+  { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export function IconNav() {
   const pathname = usePathname();
   const { user, logOut } = useAuth();
-  const { toggleLeftSidebar } = useLayout();
 
   const userInitials = user?.email
     ? user.email.substring(0, 2).toUpperCase()
@@ -76,7 +70,7 @@ export function IconNav() {
           );
         })}
 
-        {/* AI Assistant - separate for emphasis */}
+        {/* AI Assistant */}
         <Link
           href="/chat"
           className={cn(
@@ -93,17 +87,6 @@ export function IconNav() {
 
       {/* Bottom Actions */}
       <div className="flex flex-col items-center py-4 gap-2 border-t border-tertiary">
-        {/* Toggle Sidebar Button */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleLeftSidebar}
-          className="w-12 h-12 rounded-xl text-secondary hover:nav-item-hover hover:text-primary"
-          title="Toggle Sidebar"
-        >
-          <Wallet className="h-5 w-5" />
-        </Button>
-
         {/* Help */}
         <Link
           href="/help"

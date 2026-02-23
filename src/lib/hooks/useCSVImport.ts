@@ -19,10 +19,12 @@ import { detectDateFormat as autoDetectDateFormat } from '@/lib/utils/dateFormat
 import { parseCSVWithMappings } from '@/lib/utils/csvParser';
 import { validateTransaction } from '@/lib/utils/csvValidator';
 import { createBulkTransactions } from '@/lib/services/transactionService';
+import { touchImportSourceLastUsed } from '@/lib/services/importSourceService';
 
 interface UseCSVImportState {
   step: ImportStep;
-  accountId: string | null;
+  importSourceId: string | null;
+  importSourceName: string | null;
   csvContent: string | null;
   columns: CSVColumn[];
   columnMappings: Map<FieldType, number>;
@@ -35,8 +37,9 @@ interface UseCSVImportState {
 
 export function useCSVImport() {
   const [state, setState] = useState<UseCSVImportState>({
-    step: ImportStep.ACCOUNT_SELECTION,
-    accountId: null,
+    step: ImportStep.SOURCE_SELECTION,
+    importSourceId: null,
+    importSourceName: null,
     csvContent: null,
     columns: [],
     columnMappings: new Map(),
@@ -47,11 +50,12 @@ export function useCSVImport() {
     error: null,
   });
 
-  // Set account ID (from Account Card or selection step)
-  const setAccountId = useCallback((accountId: string) => {
+  // Set import source (or skip with null)
+  const setImportSourceId = useCallback((sourceId: string | null, sourceName?: string) => {
     setState(prev => ({
       ...prev,
-      accountId,
+      importSourceId: sourceId,
+      importSourceName: sourceName || null,
       step: ImportStep.UPLOAD,
     }));
   }, []);
@@ -202,7 +206,6 @@ export function useCSVImport() {
       if (hasSelection) {
         return { ...prev, selectedTransactionIds: new Set() };
       } else {
-        // Select all valid transactions
         const validIds = prev.transactions
           .filter(tx => tx.validationErrors.every(e => e.severity !== 'error'))
           .map(tx => tx.id);
@@ -213,11 +216,6 @@ export function useCSVImport() {
 
   // Execute import
   const executeImport = useCallback(async (userId: string) => {
-    if (!state.accountId) {
-      setState(prev => ({ ...prev, error: 'No account selected' }));
-      return { success: false, error: 'No account selected' };
-    }
-
     const selectedTransactions = state.transactions.filter(tx =>
       state.selectedTransactionIds.has(tx.id)
     );
@@ -245,9 +243,15 @@ export function useCSVImport() {
 
       const result = await createBulkTransactions(
         userId,
-        state.accountId,
-        transactionsToImport
+        state.importSourceId,
+        transactionsToImport,
+        state.importSourceName || undefined
       );
+
+      // Touch import source last used timestamp
+      if (state.importSourceId) {
+        await touchImportSourceLastUsed(userId, state.importSourceId).catch(() => {});
+      }
 
       setState(prev => ({
         ...prev,
@@ -263,12 +267,12 @@ export function useCSVImport() {
       setState(prev => ({ ...prev, loading: false, error: errorMessage }));
       return { success: false, error: errorMessage };
     }
-  }, [state.accountId, state.transactions, state.selectedTransactionIds]);
+  }, [state.importSourceId, state.importSourceName, state.transactions, state.selectedTransactionIds]);
 
   // Navigation
   const nextStep = useCallback(() => {
     const steps = [
-      ImportStep.ACCOUNT_SELECTION,
+      ImportStep.SOURCE_SELECTION,
       ImportStep.UPLOAD,
       ImportStep.COLUMN_MAPPING,
       ImportStep.DATE_FORMAT,
@@ -283,7 +287,7 @@ export function useCSVImport() {
 
   const prevStep = useCallback(() => {
     const steps = [
-      ImportStep.ACCOUNT_SELECTION,
+      ImportStep.SOURCE_SELECTION,
       ImportStep.UPLOAD,
       ImportStep.COLUMN_MAPPING,
       ImportStep.DATE_FORMAT,
@@ -297,8 +301,9 @@ export function useCSVImport() {
 
   const reset = useCallback(() => {
     setState({
-      step: ImportStep.ACCOUNT_SELECTION,
-      accountId: null,
+      step: ImportStep.SOURCE_SELECTION,
+      importSourceId: null,
+      importSourceName: null,
       csvContent: null,
       columns: [],
       columnMappings: new Map(),
@@ -324,7 +329,7 @@ export function useCSVImport() {
     // State
     ...state,
     // Actions
-    setAccountId,
+    setImportSourceId,
     parseCSVHeaders,
     updateColumnMapping,
     detectDateFormat,

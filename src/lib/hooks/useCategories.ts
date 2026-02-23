@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getCategories,
   createCategory,
   updateCategory,
   deleteCategory,
+  reorderCategories,
+  setCategoryActive,
 } from "@/lib/services/categoryService";
-import { Category, CategoryFormData } from "@/lib/types/category";
+import { Category, CategoryFormData, CategoryReorderItem } from "@/lib/types/category";
 
 export function useCategories() {
   const { user } = useAuth();
@@ -53,19 +55,61 @@ export function useCategories() {
     await fetchCategories();
   };
 
+  const reorder = async (items: CategoryReorderItem[]) => {
+    if (!user) throw new Error("Not authenticated");
+    await reorderCategories(user.uid, items);
+    await fetchCategories();
+  };
+
+  const toggleActive = async (id: string, isActive: boolean) => {
+    if (!user) throw new Error("Not authenticated");
+    await setCategoryActive(user.uid, id, isActive);
+    await fetchCategories();
+  };
+
   // Group categories by classification
-  const incomeCategories = categories.filter((c) => c.classification === "income");
-  const expenseCategories = categories.filter((c) => c.classification === "expense");
+  const incomeCategories = useMemo(
+    () => categories.filter((c) => c.classification === "income"),
+    [categories]
+  );
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.classification === "expense"),
+    [categories]
+  );
+  const activeCategories = useMemo(
+    () => categories.filter((category) => category.isActive),
+    [categories]
+  );
+
+  // Group by type
+  const fixedCategories = useMemo(
+    () => categories.filter((c) => c.type === "fixed"),
+    [categories]
+  );
+  const variableCategories = useMemo(
+    () => categories.filter((c) => c.type === "variable"),
+    [categories]
+  );
+  const financialCategories = useMemo(
+    () => categories.filter((c) => c.type === "financial"),
+    [categories]
+  );
 
   return {
     categories,
+    activeCategories,
     incomeCategories,
     expenseCategories,
+    fixedCategories,
+    variableCategories,
+    financialCategories,
     loading,
     error,
     refetch: fetchCategories,
     addCategory,
     editCategory,
     removeCategory,
+    reorder,
+    toggleActive,
   };
 }

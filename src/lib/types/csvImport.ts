@@ -32,7 +32,7 @@ export enum DateFormat {
 }
 
 export enum ImportStep {
-  ACCOUNT_SELECTION = 'account_selection',
+  SOURCE_SELECTION = 'source_selection',
   UPLOAD = 'upload',
   COLUMN_MAPPING = 'column_mapping',
   DATE_FORMAT = 'date_format',

@@ -4,13 +4,14 @@
  * Main CSV Import Wizard Dialog
  */
 
+import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useCSVImport } from '@/lib/hooks/useCSVImport';
-import { ImportStep } from '@/lib/types/csvImport';
+import { ImportStep, FieldType } from '@/lib/types/csvImport';
 import { ChevronLeft } from 'lucide-react';
-import { AccountSelector } from './AccountSelector';
+import { ImportSourceSelector } from './ImportSourceSelector';
 import { UploadStep } from './UploadStep';
 import { ColumnMappingStep } from './ColumnMappingStep';
 import { DateFormatSelector } from './DateFormatSelector';
@@ -20,23 +21,23 @@ import { ImportComplete } from './ImportComplete';
 interface ImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  accountId?: string; // Pre-selected account (from Account Card)
+  importSourceId?: string; // Pre-selected import source
   onComplete?: () => void; // Callback after successful import
 }
 
 export function ImportDialog({
   open,
   onOpenChange,
-  accountId,
+  importSourceId,
   onComplete,
 }: ImportDialogProps) {
   const importState = useCSVImport();
-  const hasSetAccountRef = React.useRef(false);
+  const hasSetSourceRef = React.useRef(false);
   const prevOpenRef = React.useRef(open);
 
   const handleOpenChange = (newOpen: boolean) => {
     // If trying to close and not on complete step, ask for confirmation
-    if (!newOpen && importState.step !== ImportStep.COMPLETE && importState.step !== ImportStep.ACCOUNT_SELECTION) {
+    if (!newOpen && importState.step !== ImportStep.COMPLETE && importState.step !== ImportStep.SOURCE_SELECTION) {
       const confirmed = window.confirm(
         'Are you sure you want to cancel the import? Any progress will be lost.'
       );
@@ -47,20 +48,20 @@ export function ImportDialog({
     onOpenChange(newOpen);
   };
 
-  // Set account ID when dialog opens if provided (only once per dialog open)
+  // Set import source ID when dialog opens if provided (only once per dialog open)
   React.useEffect(() => {
-    if (open && accountId && !hasSetAccountRef.current) {
-      importState.setAccountId(accountId);
-      hasSetAccountRef.current = true;
+    if (open && importSourceId && !hasSetSourceRef.current) {
+      importState.setImportSourceId(importSourceId);
+      hasSetSourceRef.current = true;
     }
-  }, [open, accountId, importState.setAccountId]);
+  }, [open, importSourceId, importState.setImportSourceId]);
 
   // Reset state when dialog closes
   React.useEffect(() => {
     // Only reset when transitioning from open to closed
     if (prevOpenRef.current && !open) {
       importState.reset();
-      hasSetAccountRef.current = false;
+      hasSetSourceRef.current = false;
     }
     prevOpenRef.current = open;
   }, [open, importState.reset]);
@@ -74,7 +75,7 @@ export function ImportDialog({
 
   const getStepNumber = (step: ImportStep): number => {
     const steps = [
-      ImportStep.ACCOUNT_SELECTION,
+      ImportStep.SOURCE_SELECTION,
       ImportStep.UPLOAD,
       ImportStep.COLUMN_MAPPING,
       ImportStep.DATE_FORMAT,
@@ -85,8 +86,8 @@ export function ImportDialog({
   };
 
   const getTotalSteps = (): number => {
-    // If account is pre-selected, skip account selection step
-    return accountId ? 5 : 6;
+    // If source is pre-selected, skip source selection step
+    return importSourceId ? 5 : 6;
   };
 
   const getProgressPercentage = (): number => {
@@ -97,8 +98,8 @@ export function ImportDialog({
 
   const getStepTitle = (): string => {
     switch (importState.step) {
-      case ImportStep.ACCOUNT_SELECTION:
-        return 'Select Account';
+      case ImportStep.SOURCE_SELECTION:
+        return 'Select Import Source';
       case ImportStep.UPLOAD:
         return 'Upload CSV File';
       case ImportStep.COLUMN_MAPPING:
@@ -116,7 +117,7 @@ export function ImportDialog({
 
   const canGoBack = (): boolean => {
     return (
-      importState.step !== ImportStep.ACCOUNT_SELECTION &&
+      importState.step !== ImportStep.SOURCE_SELECTION &&
       importState.step !== ImportStep.COMPLETE &&
       !importState.loading
     );
@@ -124,8 +125,14 @@ export function ImportDialog({
 
   const renderStepContent = () => {
     switch (importState.step) {
-      case ImportStep.ACCOUNT_SELECTION:
-        return <AccountSelector onSelect={importState.setAccountId} />;
+      case ImportStep.SOURCE_SELECTION:
+        return (
+          <ImportSourceSelector
+            onSelect={(sourceId, sourceName) =>
+              importState.setImportSourceId(sourceId, sourceName)
+            }
+          />
+        );
 
       case ImportStep.UPLOAD:
         return (
@@ -223,7 +230,3 @@ export function ImportDialog({
     </Dialog>
   );
 }
-
-// Fix React import
-import React from 'react';
-import { FieldType } from '@/lib/types/csvImport';

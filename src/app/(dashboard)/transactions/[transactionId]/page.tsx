@@ -68,7 +68,7 @@ export default function TransactionDetailPage() {
     return null;
   }
 
-  const isIncome = transaction.amount < 0;
+  const isIncome = transaction.type === "income";
   const date = transaction.date.toDate();
 
   return (
@@ -105,7 +105,7 @@ export default function TransactionDetailPage() {
               </div>
             </div>
             <MoneyDisplay
-              amount={Math.abs(transaction.amount)}
+              amount={transaction.amount}
               className={`text-3xl font-bold ${
                 isIncome ? "text-green-600" : "text-red-600"
               }`}
@@ -130,8 +130,8 @@ export default function TransactionDetailPage() {
               <p className="font-medium">{format(date, "MMM d, yyyy")}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Account</p>
-              <p className="font-medium">{transaction.accountName || "—"}</p>
+              <p className="text-sm text-muted-foreground">Import Source</p>
+              <p className="font-medium">{transaction.importSourceName || "—"}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Category</p>

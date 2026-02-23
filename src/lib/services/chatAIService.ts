@@ -1,9 +1,9 @@
 import { getModel } from "./geminiService";
-import { getAccounts } from "./accountService";
 import { getTransactions } from "./transactionService";
+import { getAllMonthlyIncomes } from "./incomeService";
 import { addMessage } from "./chatService";
-import { Account } from "../types/account";
 import { Transaction } from "../types/transaction";
+import { MonthlyIncome } from "../types/income";
 
 /**
  * Send a chat message and get AI response with financial context
@@ -17,11 +17,11 @@ export async function sendChatMessage(
   await addMessage(userId, chatId, "user", userMessage);
 
   // 2. Fetch financial context
-  const accounts = await getAccounts(userId);
+  const incomes = await getAllMonthlyIncomes(userId);
   const transactions = await getTransactions(userId, {}, 100);
 
   // 3. Build context prompt
-  const context = buildFinancialContext(accounts, transactions);
+  const context = buildFinancialContext(incomes, transactions);
 
   // 4. Call Gemini with context + user message
   const model = getModel();
@@ -44,7 +44,7 @@ export async function sendChatMessage(
  */
 function getSystemPrompt(): string {
   return `You are a helpful financial assistant for a personal finance app.
-You have access to the user's accounts, transactions, and financial data.
+You have access to the user's income and transaction data.
 Be concise, helpful, and give specific numbers when asked.
 Format currency as $X,XXX.XX.
 If you don't have enough data to answer, say so politely.
@@ -56,33 +56,27 @@ Provide actionable insights and suggestions when appropriate.`;
  * Build a text summary of the user's financial data
  */
 function buildFinancialContext(
-  accounts: Account[],
+  incomes: MonthlyIncome[],
   transactions: Transaction[]
 ): string {
-  // Calculate totals
-  const totalAssets = accounts
-    .filter((a) => a.classification === "asset" && a.status === "active")
-    .reduce((sum, a) => sum + a.balance, 0);
-
-  const totalLiabilities = accounts
-    .filter((a) => a.classification === "liability" && a.status === "active")
-    .reduce((sum, a) => sum + a.balance, 0);
-
-  const netWorth = totalAssets - totalLiabilities;
+  // Calculate income totals
+  const latestIncome = incomes.length > 0
+    ? incomes.sort((a, b) => b.id.localeCompare(a.id))[0]
+    : null;
 
   // Calculate transaction totals
   const recentIncome = transactions
-    .filter((t) => t.amount < 0 && !t.excluded)
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+    .filter((t) => t.type === "income" && !t.excluded)
+    .reduce((sum, t) => sum + t.amount, 0);
 
   const recentExpenses = transactions
-    .filter((t) => t.amount > 0 && !t.excluded)
+    .filter((t) => t.type === "expense" && !t.excluded)
     .reduce((sum, t) => sum + t.amount, 0);
 
   // Calculate category breakdown
   const categoryTotals = new Map<string, number>();
   transactions
-    .filter((t) => t.amount > 0 && t.categoryName && !t.excluded)
+    .filter((t) => t.type === "expense" && t.categoryName && !t.excluded)
     .forEach((t) => {
       const current = categoryTotals.get(t.categoryName!) || 0;
       categoryTotals.set(t.categoryName!, current + t.amount);
@@ -94,15 +88,11 @@ function buildFinancialContext(
     .map(([name, amount]) => `  - ${name}: $${formatMoney(amount)}`)
     .join("\n");
 
-  // Build account list
-  const accountsList = accounts
-    .filter((a) => a.status === "active")
-    .map(
-      (a) =>
-        `  - ${a.name} (${a.type}): $${formatMoney(a.balance)} ${
-          a.classification === "liability" ? "[liability]" : "[asset]"
-        }`
-    )
+  // Build income list
+  const incomeList = incomes
+    .sort((a, b) => b.id.localeCompare(a.id))
+    .slice(0, 6)
+    .map((i) => `  - ${i.id}: $${formatMoney(i.amount)}`)
     .join("\n");
 
   // Build recent transactions
@@ -110,9 +100,7 @@ function buildFinancialContext(
     .slice(0, 10)
     .map(
       (t) =>
-        `  - ${formatDate(t.date.toDate())}: ${t.name} - $${formatMoney(Math.abs(t.amount))} ${
-          t.amount < 0 ? "[income]" : "[expense]"
-        }${t.categoryName ? ` (${t.categoryName})` : ""}`
+        `  - ${formatDate(t.date.toDate())}: ${t.name} - $${formatMoney(t.amount)} [${t.type}]${t.categoryName ? ` (${t.categoryName})` : ""}`
     )
     .join("\n");
 
@@ -120,14 +108,13 @@ function buildFinancialContext(
 Financial Context:
 
 Summary:
-- Net Worth: $${formatMoney(netWorth)}
-- Total Assets: $${formatMoney(totalAssets)}
-- Total Liabilities: $${formatMoney(totalLiabilities)}
+- Monthly Income (${latestIncome?.id || "not set"}): $${latestIncome ? formatMoney(latestIncome.amount) : "0.00"}
 - Recent Income (last ${transactions.length} transactions): $${formatMoney(recentIncome)}
 - Recent Expenses (last ${transactions.length} transactions): $${formatMoney(recentExpenses)}
+- Remaining: $${formatMoney(recentIncome - recentExpenses)}
 
-Accounts (${accounts.filter((a) => a.status === "active").length} active):
-${accountsList || "  No accounts"}
+Monthly Income History:
+${incomeList || "  No income records"}
 
 Top Spending Categories:
 ${topCategories || "  No categorized expenses"}
@@ -151,7 +138,7 @@ Examples:
 - "Monthly Budget Review"
 - "Spending Analysis"
 - "Savings Goals"
-- "Account Overview"`;
+- "Income Overview"`;
 
     const model = getModel();
     const result = await model.generateContent(prompt);

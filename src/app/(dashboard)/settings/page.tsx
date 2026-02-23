@@ -159,7 +159,7 @@ export default function SettingsPage() {
                   <p className="font-medium">Export as JSON</p>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Complete backup including accounts, transactions, categories, tags, budgets, and rules
+                  Complete backup including transactions, categories, tags, and rules
                 </p>
               </div>
               <Button

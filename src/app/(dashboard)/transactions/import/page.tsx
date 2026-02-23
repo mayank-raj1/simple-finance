@@ -1,72 +1,70 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAccounts } from "@/lib/hooks/useAccounts";
+import { useImportSources } from "@/lib/hooks/useImportSources";
 import { useCategories } from "@/lib/hooks/useCategories";
 import { useRules } from "@/lib/hooks/useRules";
 import { ParsedTransaction } from "@/lib/types/import";
 import { ImportUploader } from "@/components/import/ImportUploader";
 import { ImportPreview } from "@/components/import/ImportPreview";
+import { ImportSourceSelector } from "@/components/import/ImportSourceSelector";
 import { createBulkTransactions } from "@/lib/services/transactionService";
+import { touchImportSourceLastUsed } from "@/lib/services/importSourceService";
 import { applyRules } from "@/lib/utils/ruleEngine";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 
-type Step = "upload" | "preview" | "complete";
+type Step = "source" | "upload" | "preview" | "complete";
 
 export default function ImportPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { accounts } = useAccounts();
+  const { sources } = useImportSources();
   const { categories } = useCategories();
   const { rules } = useRules();
 
-  const [step, setStep] = useState<Step>("upload");
-  const [selectedAccountId, setSelectedAccountId] = useState<string>("");
+  const [step, setStep] = useState<Step>("source");
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [selectedSourceName, setSelectedSourceName] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<ParsedTransaction[]>([]);
   const [loading, setLoading] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
 
+  const handleSourceSelect = (sourceId: string | null, sourceName?: string) => {
+    setSelectedSourceId(sourceId);
+    setSelectedSourceName(sourceName || null);
+    setStep("upload");
+  };
+
   const handleParse = (parsedTransactions: ParsedTransaction[]) => {
-    // Apply rules to each parsed transaction
     const transactionsWithRules = parsedTransactions.map((transaction) => {
       const ruleResults = applyRules(
         {
           name: transaction.name,
-          amount: Math.abs(transaction.amount), // Use absolute value for rule matching
-          accountId: selectedAccountId,
+          amount: Math.abs(transaction.amount),
+          accountId: selectedSourceId || "",
         },
         rules
       );
 
-      // Apply rule results to transaction
       const hadCategory = !!transaction.categoryId;
       const newCategoryId = ruleResults.categoryId || transaction.categoryId;
 
       return {
         ...transaction,
         categoryId: newCategoryId,
-        ruleApplied: !hadCategory && !!ruleResults.categoryId, // Mark if rule applied category
-        // Note: tagIds would need to be added to ParsedTransaction type to support tags
+        ruleApplied: !hadCategory && !!ruleResults.categoryId,
       };
     });
 
     setTransactions(transactionsWithRules);
     setStep("preview");
 
-    // Show notification if rules were applied
     const appliedRulesCount = transactionsWithRules.filter(t => t.ruleApplied).length;
     if (appliedRulesCount > 0) {
       toast.success(`Applied rules to ${appliedRulesCount} transaction${appliedRulesCount !== 1 ? 's' : ''}`);
@@ -84,14 +82,8 @@ export default function ImportPage() {
   };
 
   const handleImport = async () => {
-    if (!user || !selectedAccountId) {
-      toast.error("Please select an account");
-      return;
-    }
-
-    const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
-    if (!selectedAccount) {
-      toast.error("Account not found");
+    if (!user) {
+      toast.error("Not authenticated");
       return;
     }
 
@@ -99,10 +91,14 @@ export default function ImportPage() {
       setLoading(true);
       const result = await createBulkTransactions(
         user.uid,
-        selectedAccountId,
+        selectedSourceId,
         transactions,
-        selectedAccount.name
+        selectedSourceName || undefined
       );
+
+      if (selectedSourceId) {
+        await touchImportSourceLastUsed(user.uid, selectedSourceId).catch(() => {});
+      }
 
       setImportedCount(result.imported);
       setStep("complete");
@@ -122,9 +118,10 @@ export default function ImportPage() {
 
   const handleStartNew = () => {
     setTransactions([]);
-    setSelectedAccountId("");
+    setSelectedSourceId(null);
+    setSelectedSourceName(null);
     setImportedCount(0);
-    setStep("upload");
+    setStep("source");
   };
 
   return (
@@ -142,114 +139,57 @@ export default function ImportPage() {
           Import Transactions
         </h1>
         <p className="text-gray-400 mt-2">
-          Upload a CSV file to import transactions into your account
+          Upload a CSV file to import transactions
         </p>
       </div>
 
       {/* Step Indicator */}
       <div className="mb-8">
         <div className="flex items-center gap-4">
-          <div
-            className={`flex items-center gap-2 ${
-              step === "upload"
-                ? "text-primary"
-                : "text-gray-600"
-            }`}
-          >
-            <div
-              className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                step === "upload"
-                  ? "border-primary bg-primary text-white"
-                  : "border-gray-600"
-              }`}
-            >
-              1
+          {[
+            { key: "source", label: "Source", num: 1 },
+            { key: "upload", label: "Upload", num: 2 },
+            { key: "preview", label: "Preview", num: 3 },
+            { key: "complete", label: "Complete", num: 4 },
+          ].map((s) => (
+            <div key={s.key} className="flex items-center gap-2 flex-1 last:flex-none">
+              <div
+                className={`flex items-center gap-2 ${
+                  step === s.key ? "text-primary" : "text-gray-600"
+                }`}
+              >
+                <div
+                  className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
+                    step === s.key
+                      ? "border-primary bg-primary text-white"
+                      : "border-gray-600"
+                  }`}
+                >
+                  {s.num}
+                </div>
+                <span className="font-medium hidden sm:inline">{s.label}</span>
+              </div>
+              {s.key !== "complete" && <div className="flex-1 h-px bg-gray-600" />}
             </div>
-            <span className="font-medium">Upload</span>
-          </div>
-          <div className="flex-1 h-px bg-gray-600" />
-          <div
-            className={`flex items-center gap-2 ${
-              step === "preview"
-                ? "text-primary"
-                : "text-gray-600"
-            }`}
-          >
-            <div
-              className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                step === "preview"
-                  ? "border-primary bg-primary text-white"
-                  : "border-gray-600"
-              }`}
-            >
-              2
-            </div>
-            <span className="font-medium">Preview</span>
-          </div>
-          <div className="flex-1 h-px bg-gray-600" />
-          <div
-            className={`flex items-center gap-2 ${
-              step === "complete"
-                ? "text-primary"
-                : "text-gray-600"
-            }`}
-          >
-            <div
-              className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                step === "complete"
-                  ? "border-primary bg-primary text-white"
-                  : "border-gray-600"
-              }`}
-            >
-              3
-            </div>
-            <span className="font-medium">Complete</span>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* Account Selection */}
-      {step !== "complete" && (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Select Account</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Select
-              value={selectedAccountId}
-              onValueChange={setSelectedAccountId}
-              disabled={step === "preview"}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select an account to import transactions into" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {account.name} (
-                    {(account.balance / 100).toLocaleString("en-US", {
-                      style: "currency",
-                      currency: "USD",
-                    })}
-                    )
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </CardContent>
-        </Card>
+      {/* Import Source info */}
+      {step !== "complete" && step !== "source" && selectedSourceName && (
+        <div className="mb-4 text-sm text-gray-400">
+          Importing to: <span className="text-white font-medium">{selectedSourceName}</span>
+        </div>
       )}
 
       {/* Step Content */}
+      {step === "source" && (
+        <ImportSourceSelector onSelect={handleSourceSelect} />
+      )}
+
       {step === "upload" && (
         <ImportUploader
-          onParse={(parsedTransactions) => {
-            if (!selectedAccountId) {
-              toast.error("Please select an account first");
-              return;
-            }
-            handleParse(parsedTransactions);
-          }}
+          onParse={handleParse}
         />
       )}
 
