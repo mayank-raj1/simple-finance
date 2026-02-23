@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,66 +10,115 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  CategoryFormData,
-  CategoryClassification,
-  CategoryType,
-} from "@/lib/types/category";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CategoryFormData, CategoryType } from "@/lib/types/category";
+import { IconPicker } from "./IconPicker";
+import { ColorPicker } from "./ColorPicker";
 
 interface CategoryFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialData?: Partial<CategoryFormData>;
   onSubmit: (data: CategoryFormData) => Promise<void>;
-  classification: CategoryClassification;
+  existingNames?: string[];
 }
 
-const COLORS = [
-  "#3B82F6", // Blue
-  "#10B981", // Green
-  "#F59E0B", // Amber
-  "#EF4444", // Red
-  "#8B5CF6", // Purple
-  "#EC4899", // Pink
-  "#06B6D4", // Cyan
-  "#F97316", // Orange
+const TYPE_OPTIONS: Array<{ value: CategoryType; label: string }> = [
+  { value: "fixed", label: "Fixed" },
+  { value: "variable", label: "Variable" },
+  { value: "financial", label: "Financial" },
+  { value: "income", label: "Income" },
+  { value: "other", label: "Other" },
 ];
+
+const INITIAL_FORM: CategoryFormData = {
+  name: "",
+  color: "#3B82F6",
+  icon: "tag",
+  classification: "expense",
+  type: "variable",
+  budgetAmount: 0,
+  isActive: true,
+};
 
 export function CategoryForm({
   open,
   onOpenChange,
   initialData,
   onSubmit,
-  classification,
+  existingNames = [],
 }: CategoryFormProps) {
-  const derivedType: CategoryType = classification === "income" ? "income" : "variable";
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState<CategoryFormData>({
-    name: initialData?.name || "",
-    color: initialData?.color || COLORS[0],
-    icon: initialData?.icon || "tag",
-    classification,
-    type: initialData?.type || derivedType,
-  });
+  const [error, setError] = useState<string | null>(null);
+  const [formData, setFormData] = useState<CategoryFormData>(INITIAL_FORM);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setFormData({
+      ...INITIAL_FORM,
+      ...initialData,
+      budgetAmount:
+        initialData?.budgetAmount !== undefined
+          ? Number(initialData.budgetAmount)
+          : INITIAL_FORM.budgetAmount,
+    });
+  }, [initialData, open]);
 
-    if (!formData.name.trim()) return;
+  const editing = Boolean(initialData?.name);
+  const normalizedExisting = useMemo(
+    () => existingNames.map((name) => name.trim().toLowerCase()),
+    [existingNames]
+  );
+  const initialName = (initialData?.name || "").trim().toLowerCase();
+
+  const handleTypeChange = (type: CategoryType) => {
+    setFormData((prev) => ({
+      ...prev,
+      type,
+      classification: type === "income" ? "income" : "expense",
+    }));
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+
+    const trimmedName = formData.name.trim();
+    if (!trimmedName) {
+      setError("Name is required.");
+      return;
+    }
+
+    if (trimmedName.length > 50) {
+      setError("Name cannot exceed 50 characters.");
+      return;
+    }
+
+    const normalizedName = trimmedName.toLowerCase();
+    const isDuplicate =
+      normalizedExisting.includes(normalizedName) && normalizedName !== initialName;
+    if (isDuplicate) {
+      setError("A category with this name already exists.");
+      return;
+    }
+
+    if ((formData.budgetAmount || 0) < 0) {
+      setError("Budget amount cannot be negative.");
+      return;
+    }
 
     setLoading(true);
     try {
-      await onSubmit(formData);
-      onOpenChange(false);
-      setFormData({
-        name: "",
-        color: COLORS[0],
-        icon: "tag",
-        classification,
-        type: derivedType,
+      await onSubmit({
+        ...formData,
+        name: trimmedName,
+        budgetAmount: Number(formData.budgetAmount || 0),
       });
-    } catch (error) {
-      console.error("Failed to save category:", error);
+      onOpenChange(false);
+    } catch (submitError) {
+      console.error("Failed to save category:", submitError);
+      setError("Failed to save category.");
     } finally {
       setLoading(false);
     }
@@ -79,52 +128,78 @@ export function CategoryForm({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>
-            {initialData?.name ? "Edit Category" : "New Category"}
-          </DialogTitle>
+          <DialogTitle>{editing ? "Edit Category" : "New Category"}</DialogTitle>
         </DialogHeader>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Name</Label>
+            <Label htmlFor="category-name">Name</Label>
             <Input
-              id="name"
+              id="category-name"
               placeholder="Category name"
               value={formData.name}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, name: e.target.value }))
+              onChange={(event) =>
+                setFormData((prev) => ({ ...prev, name: event.target.value }))
               }
+              maxLength={50}
             />
           </div>
 
           <div className="space-y-2">
-            <Label>Color</Label>
-            <div className="flex gap-2">
-              {COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className={`h-8 w-8 rounded-full transition-transform ${
-                    formData.color === color
-                      ? "ring-2 ring-offset-2 ring-primary scale-110"
-                      : ""
-                  }`}
-                  style={{ backgroundColor: color }}
-                  onClick={() => setFormData((prev) => ({ ...prev, color }))}
-                />
-              ))}
-            </div>
+            <Label>Type</Label>
+            <Select
+              value={formData.type}
+              onValueChange={(value) => handleTypeChange(value as CategoryType)}
+              disabled={editing}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TYPE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="flex gap-2 justify-end pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
+          <div className="space-y-2">
+            <Label htmlFor="budget-amount">Budget Amount (Monthly)</Label>
+            <Input
+              id="budget-amount"
+              type="number"
+              min={0}
+              step="1"
+              value={formData.budgetAmount || 0}
+              onChange={(event) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  budgetAmount: Math.max(0, Number(event.target.value || 0)),
+                }))
+              }
+            />
+          </div>
+
+          <IconPicker
+            value={formData.icon}
+            onChange={(icon) => setFormData((prev) => ({ ...prev, icon }))}
+          />
+
+          <ColorPicker
+            value={formData.color}
+            onChange={(color) => setFormData((prev) => ({ ...prev, color }))}
+          />
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading ? "Saving..." : "Save"}
+              {loading ? "Saving..." : editing ? "Update" : "Create"}
             </Button>
           </div>
         </form>
