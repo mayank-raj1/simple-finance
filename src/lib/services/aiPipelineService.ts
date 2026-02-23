@@ -2,7 +2,11 @@ import "server-only";
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { z } from "zod";
+import { Category } from "../types/category";
+import { ImportSource } from "../types/income";
 import {
+  CategorizationResult,
+  CategorizeBatchItem,
   CleanupBatchItem,
   ConfidenceTier,
   MerchantCleanupResult,
@@ -15,10 +19,19 @@ import {
   normalizeMerchantPattern,
   upsertMerchantMapping,
 } from "./merchantMappingService";
+import { getCategories } from "./categoryService";
+import { getImportSource } from "./importSourceService";
+import { getTransactions } from "./transactionService";
 
 interface GeminiCleanupResponse {
   cleanedName: string;
   confidence?: number;
+}
+
+interface GeminiCategorizeResponse {
+  categoryId?: string | null;
+  confidence?: number;
+  subcategory?: string | null;
 }
 
 const geminiBatchCleanupResponseSchema = z.object({
@@ -27,6 +40,17 @@ const geminiBatchCleanupResponseSchema = z.object({
       id: z.string(),
       cleanedName: z.string().optional(),
       confidence: z.number().min(0).max(1).optional(),
+    })
+  ),
+});
+
+const geminiBatchCategorizeResponseSchema = z.object({
+  results: z.array(
+    z.object({
+      id: z.string(),
+      categoryId: z.string().nullable().optional(),
+      confidence: z.number().min(0).max(1).optional(),
+      subcategory: z.string().nullable().optional(),
     })
   ),
 });
@@ -124,6 +148,57 @@ async function getMerchantConsistencyContext(userId: string): Promise<string> {
     .join("\n");
 }
 
+async function getRecentCategorizationContext(userId: string, type: "expense" | "income"): Promise<string> {
+  const transactions = await getTransactions(userId, { type }, 50);
+  const filtered = transactions
+    .filter((transaction) => Boolean(transaction.categoryId))
+    .slice(0, 50);
+
+  if (filtered.length === 0) {
+    return `No recent ${type} categorization history.`;
+  }
+
+  return filtered
+    .map(
+      (transaction) =>
+        `${transaction.cleanedMerchant || transaction.name} -> ${transaction.categoryId}`
+    )
+    .join("\n");
+}
+
+async function getAvailableCategories(
+  userId: string,
+  type: "expense" | "income"
+): Promise<Category[]> {
+  const categories = await getCategories(userId);
+  return categories.filter(
+    (category) =>
+      category.isActive &&
+      category.classification === (type === "income" ? "income" : "expense")
+  );
+}
+
+async function getSourceContext(
+  userId: string,
+  sourceId?: string | null
+): Promise<ImportSource | null> {
+  if (!sourceId) return null;
+  return getImportSource(userId, sourceId);
+}
+
+function buildCategoryContext(
+  categories: Category[],
+  source: ImportSource | null
+): string {
+  return categories
+    .map((category) => {
+      const weight = source?.categoryWeights?.[category.id] || 0;
+      const defaultLabel = source?.defaultCategory === category.id ? "default" : "";
+      return `${category.id} | ${category.name} | type=${category.type} | weight=${weight.toFixed(3)} ${defaultLabel}`;
+    })
+    .join("\n");
+}
+
 export async function cleanupMerchant(
   userId: string,
   rawDescription: string,
@@ -172,14 +247,13 @@ export async function cleanupMerchant(
 
   const mapping = await getMerchantMappingByPattern(userId, rawPattern);
   if (mapping) {
-    const confidence = clampConfidence(mapping.confidence, 0.9);
     await markMerchantMappingUsed(userId, mapping.id);
     return {
       rawDescription,
       rawPattern,
       cleanedName: mapping.cleanedName,
-      confidence,
-      tier: getConfidenceTier(confidence),
+      confidence: clampConfidence(mapping.confidence, 0.9),
+      tier: getConfidenceTier(clampConfidence(mapping.confidence, 0.9)),
       source: "memory",
       categoryId: mapping.category,
       subcategory: mapping.subcategory,
@@ -214,7 +288,7 @@ Rules:
         source = "ai";
       }
     } catch {
-      // Graceful fallback to heuristic output.
+      // Keep fallback values.
     }
   }
 
@@ -236,6 +310,104 @@ Rules:
     source,
     categoryId: null,
     subcategory: null,
+  };
+}
+
+export async function categorizeMerchant(
+  userId: string,
+  input: {
+    rawDescription: string;
+    cleanedMerchant: string;
+    importSourceId?: string | null;
+    type?: "expense" | "income";
+  }
+): Promise<CategorizationResult> {
+  const type = input.type || "expense";
+  const rawPattern = normalizeMerchantPattern(input.rawDescription || input.cleanedMerchant);
+  const mapping = await getMerchantMappingByPattern(userId, rawPattern);
+
+  if (mapping?.category) {
+    const confidence = clampConfidence(mapping.confidence, 0.92);
+    await markMerchantMappingUsed(userId, mapping.id);
+    return {
+      rawDescription: input.rawDescription,
+      rawPattern,
+      cleanedMerchant: mapping.cleanedName || input.cleanedMerchant,
+      categoryId: mapping.category,
+      confidence,
+      tier: getConfidenceTier(confidence),
+      source: "memory",
+      subcategory: mapping.subcategory,
+    };
+  }
+
+  const categories = await getAvailableCategories(userId, type);
+  const sourceContext = await getSourceContext(userId, input.importSourceId);
+  const recentContext = await getRecentCategorizationContext(userId, type);
+  const validCategoryIds = new Set(categories.map((category) => category.id));
+
+  let categoryId: string | null = null;
+  let confidence = 0.3;
+  let source: CategorizationResult["source"] = "default";
+  let subcategory: string | null = null;
+
+  if (process.env.GEMINI_API_KEY && categories.length > 0) {
+    try {
+      const prompt = `You classify financial transactions into one category.
+Return JSON only: {"categoryId":"...|null","confidence":0.0-1.0,"subcategory":"...|null"}
+
+Transaction cleaned merchant: "${truncateForPrompt(input.cleanedMerchant)}"
+Transaction raw description: "${truncateForPrompt(input.rawDescription)}"
+Transaction type: ${type}
+
+Available categories (id | name | type | source weight):
+${buildCategoryContext(categories, sourceContext)}
+
+Recent categorization history (merchant -> category):
+${recentContext}
+
+Guidelines:
+- Prefer categories with higher weight when multiple matches are plausible.
+- If uncertain, return null category with low confidence.
+- Never invent category ids.`;
+
+      const ai = await runGeminiPromptWithRetry<GeminiCategorizeResponse>(prompt);
+      const proposedId = ai.categoryId || null;
+      if (proposedId && validCategoryIds.has(proposedId)) {
+        categoryId = proposedId;
+      }
+      confidence = clampConfidence(ai.confidence, categoryId ? 0.7 : 0.35);
+      subcategory = ai.subcategory || null;
+      source = "ai";
+    } catch {
+      // Keep fallback behavior below.
+    }
+  }
+
+  if (!categoryId && sourceContext?.defaultCategory && validCategoryIds.has(sourceContext.defaultCategory)) {
+    categoryId = sourceContext.defaultCategory;
+    confidence = Math.max(confidence, 0.35);
+    source = "default";
+  }
+
+  await upsertMerchantMapping(userId, {
+    rawPattern,
+    cleanedName: input.cleanedMerchant,
+    category: categoryId,
+    subcategory,
+    confidence,
+    source: source === "ai" ? "ai" : "fallback",
+  });
+
+  return {
+    rawDescription: input.rawDescription,
+    rawPattern,
+    cleanedMerchant: input.cleanedMerchant,
+    categoryId,
+    confidence,
+    tier: getConfidenceTier(confidence),
+    source,
+    subcategory,
   };
 }
 
@@ -305,9 +477,7 @@ export async function cleanupMerchantBatch(
   for (let i = 0; i < unresolved.length; i += 50) {
     const chunk = unresolved.slice(i, i + 50);
     const chunkResults = await runCleanupBatchChunk(userId, chunk, consistencyContext);
-    for (const [itemId, value] of Object.entries(chunkResults)) {
-      results[itemId] = value;
-    }
+    Object.assign(results, chunkResults);
   }
 
   for (const item of items) {
@@ -374,7 +544,7 @@ Rules:
           ])
       );
     } catch {
-      // Graceful fallback to heuristic cleanup for the whole chunk.
+      // Graceful fallback for all items in this chunk.
     }
   }
 
@@ -403,6 +573,153 @@ Rules:
       categoryId: item.categoryId ?? null,
       subcategory: null,
     };
+  }
+
+  return results;
+}
+
+async function runCategorizeBatchChunk(
+  userId: string,
+  items: CategorizeBatchItem[],
+  type: "expense" | "income",
+  importSourceId?: string | null
+): Promise<Record<string, CategorizationResult>> {
+  const results: Record<string, CategorizationResult> = {};
+  const categories = await getAvailableCategories(userId, type);
+  const sourceContext = await getSourceContext(userId, importSourceId);
+  const recentContext = await getRecentCategorizationContext(userId, type);
+  const validCategoryIds = new Set(categories.map((category) => category.id));
+
+  let aiById = new Map<
+    string,
+    { categoryId: string | null; confidence: number; subcategory: string | null }
+  >();
+
+  if (process.env.GEMINI_API_KEY && categories.length > 0) {
+    try {
+      const prompt = `You classify financial transactions into one category.
+Return JSON only:
+{"results":[{"id":"...","categoryId":"...|null","confidence":0.0-1.0,"subcategory":"...|null"}]}
+
+Transaction type for all rows: ${type}
+
+Available categories (id | name | type | source weight):
+${buildCategoryContext(categories, sourceContext)}
+
+Recent categorization history (merchant -> category):
+${recentContext}
+
+Transactions:
+${items
+  .map(
+    (item) =>
+      `- id=${item.id} cleaned="${truncateForPrompt(item.cleanedMerchant || item.rawDescription)}" raw="${truncateForPrompt(item.rawDescription)}"`
+  )
+  .join("\n")}
+
+Rules:
+- Return one result for each input id.
+- Never invent category ids.
+- Use null category with low confidence if uncertain.`;
+
+      const parsed = geminiBatchCategorizeResponseSchema.parse(
+        await runGeminiPromptWithRetry<unknown>(prompt)
+      );
+      aiById = new Map(
+        parsed.results.map((result) => [
+          result.id,
+          {
+            categoryId:
+              result.categoryId && validCategoryIds.has(result.categoryId) ? result.categoryId : null,
+            confidence: clampConfidence(result.confidence, result.categoryId ? 0.7 : 0.35),
+            subcategory: result.subcategory ?? null,
+          },
+        ])
+      );
+    } catch {
+      // Graceful fallback below.
+    }
+  }
+
+  for (const item of items) {
+    const rawPattern = normalizeMerchantPattern(item.rawDescription || item.cleanedMerchant || "");
+    const cleanedMerchant = item.cleanedMerchant || item.rawDescription;
+    const ai = aiById.get(item.id);
+    let categoryId = ai?.categoryId ?? null;
+    let confidence = ai?.confidence ?? 0.3;
+    let subcategory = ai?.subcategory ?? null;
+    let source: CategorizationResult["source"] = ai ? "ai" : "default";
+
+    if (!categoryId && sourceContext?.defaultCategory && validCategoryIds.has(sourceContext.defaultCategory)) {
+      categoryId = sourceContext.defaultCategory;
+      confidence = Math.max(confidence, 0.35);
+      source = "default";
+    }
+
+    await upsertMerchantMapping(userId, {
+      rawPattern,
+      cleanedName: cleanedMerchant,
+      category: categoryId,
+      subcategory,
+      confidence,
+      source: source === "ai" ? "ai" : "fallback",
+    });
+
+    results[item.id] = {
+      rawDescription: item.rawDescription,
+      rawPattern,
+      cleanedMerchant,
+      categoryId,
+      confidence,
+      tier: getConfidenceTier(confidence),
+      source,
+      subcategory,
+    };
+  }
+
+  return results;
+}
+
+export async function categorizeMerchantBatch(
+  userId: string,
+  items: CategorizeBatchItem[],
+  importSourceId?: string | null
+): Promise<Record<string, CategorizationResult>> {
+  const results: Record<string, CategorizationResult> = {};
+  const batchableByType: Record<"expense" | "income", CategorizeBatchItem[]> = {
+    expense: [],
+    income: [],
+  };
+
+  for (const item of items) {
+    const rawPattern = normalizeMerchantPattern(item.rawDescription || item.cleanedMerchant || "");
+    const mapping = await getMerchantMappingByPattern(userId, rawPattern);
+    if (mapping?.category) {
+      const confidence = clampConfidence(mapping.confidence, 0.92);
+      await markMerchantMappingUsed(userId, mapping.id);
+      results[item.id] = {
+        rawDescription: item.rawDescription,
+        rawPattern,
+        cleanedMerchant: mapping.cleanedName || item.cleanedMerchant || item.rawDescription,
+        categoryId: mapping.category,
+        confidence,
+        tier: getConfidenceTier(confidence),
+        source: "memory",
+        subcategory: mapping.subcategory,
+      };
+      continue;
+    }
+
+    const type = item.type || "expense";
+    batchableByType[type].push(item);
+  }
+
+  for (const type of ["expense", "income"] as const) {
+    const pending = batchableByType[type];
+    for (let i = 0; i < pending.length; i += 50) {
+      const chunk = pending.slice(i, i + 50);
+      Object.assign(results, await runCategorizeBatchChunk(userId, chunk, type, importSourceId));
+    }
   }
 
   return results;

@@ -71,8 +71,13 @@ export function parseCSV(text: string): ParsedTransaction[] {
       id: crypto.randomUUID(),
       date,
       name: description,
+      rawDescription: description,
+      cleanedMerchant: description,
       amount,
       type,
+      categorizationConfidence: 0,
+      categorizationTier: "red",
+      categorizationSource: "default",
       selected: true, // Selected by default
     });
   }

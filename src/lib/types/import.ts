@@ -2,9 +2,22 @@ export interface ParsedTransaction {
   id: string; // Temporary ID for React keys
   date: Date;
   name: string;
+  rawDescription?: string;
+  cleanedMerchant?: string;
   amount: number; // In cents, positive = expense, negative = income
   type: "income" | "expense";
   categoryId?: string;
+  aiSuggestedCategoryId?: string;
+  categorizationConfidence?: number;
+  categorizationTier?: "green" | "yellow" | "red";
+  categorizationSource?:
+    | "memory"
+    | "ai"
+    | "rule"
+    | "default"
+    | "manual"
+    | "fallback"
+    | "user";
   tagIds?: string[];
   notes?: string;
   selected: boolean; // Whether to include in import
