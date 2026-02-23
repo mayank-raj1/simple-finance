@@ -21,7 +21,8 @@ export interface Transaction {
     | "default"
     | "manual"
     | "fallback"
-    | "user";
+    | "user"
+    | "user_override";
   categorizationTier?: "green" | "yellow" | "red";
   importSourceId?: string;
   importSourceName?: string;

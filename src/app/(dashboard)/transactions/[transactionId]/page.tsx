@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCategories } from "@/lib/hooks/useCategories";
 import {
   deleteTransaction,
   getTransaction,
@@ -18,18 +19,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 
 export default function TransactionDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { user } = useAuth();
+  const { categories } = useCategories();
 
   const [transaction, setTransaction] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [rawDescription, setRawDescription] = useState("");
   const [cleanedMerchant, setCleanedMerchant] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("none");
 
   const transactionId = params.transactionId as string;
 
@@ -46,6 +56,7 @@ export default function TransactionDetailPage() {
         setTransaction(data);
         setRawDescription(data.rawDescription || data.name);
         setCleanedMerchant(data.cleanedMerchant || data.name);
+        setSelectedCategoryId(data.categoryId || "none");
       } catch (error) {
         console.error("Failed to fetch transaction:", error);
       } finally {
@@ -78,9 +89,21 @@ export default function TransactionDetailPage() {
 
     try {
       setSaving(true);
+      const nextCategoryId = selectedCategoryId === "none" ? null : selectedCategoryId;
+      const selectedCategory = categories.find((category) => category.id === nextCategoryId);
       await updateTransactionMerchantDetails(user.uid, transaction.id, {
         rawDescription: rawDescription.trim(),
         cleanedMerchant: cleanedMerchant.trim(),
+        categoryId: nextCategoryId,
+        categoryName: selectedCategory?.name || null,
+        categoryColor: selectedCategory?.color || null,
+      });
+
+      await cleanupMerchantRequest({
+        userId: user.uid,
+        rawDescription: rawDescription.trim(),
+        overrideCleanedName: cleanedMerchant.trim(),
+        categoryId: nextCategoryId,
       });
 
       setTransaction((prev) =>
@@ -90,11 +113,17 @@ export default function TransactionDetailPage() {
               rawDescription: rawDescription.trim(),
               cleanedMerchant: cleanedMerchant.trim(),
               name: cleanedMerchant.trim(),
+              categoryId: nextCategoryId || undefined,
+              categoryName: selectedCategory?.name || undefined,
+              categoryColor: selectedCategory?.color || undefined,
+              categorizationSource: "manual",
+              categorizationTier: "green",
+              categorizationConfidence: 1,
             }
           : prev
       );
 
-      toast.success("Merchant details updated.");
+      toast.success("Merchant details and mapping updated.");
     } catch (error) {
       console.error("Failed to update merchant details", error);
       toast.error("Failed to update merchant details.");
@@ -112,16 +141,21 @@ export default function TransactionDetailPage() {
 
     try {
       setSaving(true);
+      const nextCategoryId = selectedCategoryId === "none" ? null : selectedCategoryId;
+      const selectedCategory = categories.find((category) => category.id === nextCategoryId);
       await updateTransactionMerchantDetails(user.uid, transaction.id, {
         rawDescription: rawDescription.trim(),
         cleanedMerchant: cleanedMerchant.trim(),
+        categoryId: nextCategoryId,
+        categoryName: selectedCategory?.name || null,
+        categoryColor: selectedCategory?.color || null,
       });
 
       const result = await cleanupMerchantRequest({
         userId: user.uid,
         rawDescription: rawDescription.trim(),
         overrideCleanedName: cleanedMerchant.trim(),
-        categoryId: transaction.categoryId || null,
+        categoryId: nextCategoryId,
         applyToExistingTransactions: true,
       });
 
@@ -132,6 +166,9 @@ export default function TransactionDetailPage() {
               rawDescription: rawDescription.trim(),
               cleanedMerchant: cleanedMerchant.trim(),
               name: cleanedMerchant.trim(),
+              categoryId: nextCategoryId || undefined,
+              categoryName: selectedCategory?.name || undefined,
+              categoryColor: selectedCategory?.color || undefined,
               categorizationSource: "manual",
               categorizationTier: "green",
               categorizationConfidence: 1,
@@ -166,6 +203,11 @@ export default function TransactionDetailPage() {
 
   const isIncome = transaction.type === "income";
   const date = transaction.date.toDate();
+  const categoryOptions = categories.filter(
+    (category) =>
+      category.isActive &&
+      category.classification === (isIncome ? "income" : "expense")
+  );
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -226,6 +268,23 @@ export default function TransactionDetailPage() {
                 onChange={(event) => setCleanedMerchant(event.target.value)}
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="transaction-category">Category</Label>
+            <Select value={selectedCategoryId} onValueChange={setSelectedCategoryId}>
+              <SelectTrigger id="transaction-category" className="max-w-sm">
+                <SelectValue placeholder="Select category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Uncategorized</SelectItem>
+                {categoryOptions.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

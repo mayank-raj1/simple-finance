@@ -146,6 +146,8 @@ export async function updateTransactionMerchantDetails(
     rawDescription?: string;
     cleanedMerchant?: string;
     categoryId?: string | null;
+    categoryName?: string | null;
+    categoryColor?: string | null;
   }
 ): Promise<void> {
   const transactionRef = doc(getDb(), "users", userId, "transactions", transactionId);
@@ -166,6 +168,8 @@ export async function updateTransactionMerchantDetails(
 
   if (details.categoryId !== undefined) {
     updateData.categoryId = details.categoryId || null;
+    updateData.categoryName = details.categoryName || null;
+    updateData.categoryColor = details.categoryColor || null;
   }
 
   await updateDoc(transactionRef, updateData);
