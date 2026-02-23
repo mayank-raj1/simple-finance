@@ -1,17 +1,20 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Category } from "@/lib/types/category";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
+import { Input } from "@/components/ui/input";
 
 interface CategoryItemProps {
   category: Category;
   onEdit?: (category: Category) => void;
   onDelete?: (id: string) => void;
   onToggleActive?: (id: string, isActive: boolean) => void;
+  onBudgetAmountCommit?: (id: string, budgetAmount: number) => void | Promise<void>;
   draggable?: boolean;
   onDragStart?: (id: string) => void;
   onDragOver?: (id: string) => void;
@@ -23,12 +26,37 @@ export function CategoryItem({
   onEdit,
   onDelete,
   onToggleActive,
+  onBudgetAmountCommit,
   draggable = false,
   onDragStart,
   onDragOver,
   onDrop,
 }: CategoryItemProps) {
   const canDelete = !category.isDefault && onDelete;
+  const [budgetDraft, setBudgetDraft] = useState((category.budgetAmount / 100).toFixed(2));
+
+  useEffect(() => {
+    setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+  }, [category.budgetAmount]);
+
+  const handleBudgetCommit = async () => {
+    if (!onBudgetAmountCommit) return;
+    const parsed = Number.parseFloat(budgetDraft);
+    if (!Number.isFinite(parsed)) {
+      setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+      return;
+    }
+
+    const normalized = Math.max(0, Math.round(parsed * 100) / 100);
+    const current = Math.round(category.budgetAmount) / 100;
+    setBudgetDraft(normalized.toFixed(2));
+    if (normalized === current) return;
+    try {
+      await onBudgetAmountCommit(category.id, normalized);
+    } catch {
+      setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+    }
+  };
 
   return (
     <div
@@ -65,6 +93,32 @@ export function CategoryItem({
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Budget:</span>
           <MoneyDisplay amount={category.budgetAmount} />
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          <label htmlFor={`budget-${category.id}`} className="text-xs text-muted-foreground">
+            Inline budget
+          </label>
+          <Input
+            id={`budget-${category.id}`}
+            type="number"
+            step="0.01"
+            min="0"
+            value={budgetDraft}
+            onChange={(event) => setBudgetDraft(event.target.value)}
+            onBlur={() => {
+              void handleBudgetCommit();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void handleBudgetCommit();
+              }
+              if (event.key === "Escape") {
+                setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+              }
+            }}
+            className="h-7 w-28 text-xs"
+          />
         </div>
       </div>
 

@@ -77,13 +77,25 @@ export default function CategorySettingsPage() {
   };
 
   const handleDelete = async (categoryId: string) => {
-    const confirmed = window.confirm("Delete this custom category?");
+    const confirmed = window.confirm(
+      "Delete this custom category?\n\nIf it is used by existing transactions, those transactions will remain and may need manual reassignment."
+    );
     if (!confirmed) return;
     try {
       await removeCategory(categoryId);
       toast.success("Category deleted.");
     } catch (error) {
       toast.error("Failed to delete category.");
+    }
+  };
+
+  const handleInlineBudgetUpdate = async (categoryId: string, budgetAmount: number) => {
+    try {
+      await editCategory(categoryId, { budgetAmount });
+      toast.success("Budget amount updated.");
+    } catch (error) {
+      toast.error("Failed to update budget amount.");
+      throw error;
     }
   };
 
@@ -145,6 +157,7 @@ export default function CategorySettingsPage() {
             onEdit={openEdit}
             onDelete={handleDelete}
             onToggleActive={(id, isActive) => toggleActive(id, isActive)}
+            onBudgetAmountCommit={handleInlineBudgetUpdate}
             onReorder={(orderedIds) => handleReorder(group.type, orderedIds)}
           />
         ))}

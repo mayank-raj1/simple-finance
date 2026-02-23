@@ -15,6 +15,7 @@ interface CategoryTypeGroupProps {
   onEdit: (category: Category) => void;
   onDelete: (id: string) => void;
   onToggleActive: (id: string, isActive: boolean) => void;
+  onBudgetAmountCommit: (id: string, budgetAmount: number) => Promise<void>;
   onReorder: (orderedIds: string[]) => Promise<void>;
 }
 
@@ -26,6 +27,7 @@ export function CategoryTypeGroup({
   onEdit,
   onDelete,
   onToggleActive,
+  onBudgetAmountCommit,
   onReorder,
 }: CategoryTypeGroupProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export function CategoryTypeGroup({
           onEdit={onEdit}
           onDelete={onDelete}
           onToggleActive={onToggleActive}
+          onBudgetAmountCommit={onBudgetAmountCommit}
           onDragStart={setDraggingId}
           onDragOver={setHoverId}
           onDrop={commitReorder}

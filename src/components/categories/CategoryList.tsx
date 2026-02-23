@@ -8,6 +8,7 @@ interface CategoryListProps {
   onEdit?: (category: Category) => void;
   onDelete?: (id: string) => void;
   onToggleActive?: (id: string, isActive: boolean) => void;
+  onBudgetAmountCommit?: (id: string, budgetAmount: number) => void | Promise<void>;
   onDragStart?: (id: string) => void;
   onDragOver?: (id: string) => void;
   onDrop?: () => void;
@@ -18,6 +19,7 @@ export function CategoryList({
   onEdit,
   onDelete,
   onToggleActive,
+  onBudgetAmountCommit,
   onDragStart,
   onDragOver,
   onDrop,
@@ -35,6 +37,7 @@ export function CategoryList({
           onEdit={onEdit}
           onDelete={onDelete}
           onToggleActive={onToggleActive}
+          onBudgetAmountCommit={onBudgetAmountCommit}
           draggable
           onDragStart={onDragStart}
           onDragOver={onDragOver}
