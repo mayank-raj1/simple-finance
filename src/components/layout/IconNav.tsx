@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
   PieChart,
+  Wallet,
   CreditCard,
   MessageSquare,
   HelpCircle,
@@ -23,6 +24,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const mainNavItems = [
   { name: 'Dashboard', href: '/', icon: PieChart },
+  { name: 'Budget', href: '/budget', icon: Wallet },
   { name: 'Transactions', href: '/transactions', icon: CreditCard },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
