@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Category } from "@/lib/types/category";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -33,28 +32,22 @@ export function CategoryItem({
   onDrop,
 }: CategoryItemProps) {
   const canDelete = !category.isDefault && onDelete;
-  const [budgetDraft, setBudgetDraft] = useState((category.budgetAmount / 100).toFixed(2));
-
-  useEffect(() => {
-    setBudgetDraft((category.budgetAmount / 100).toFixed(2));
-  }, [category.budgetAmount]);
-
-  const handleBudgetCommit = async () => {
+  const handleBudgetCommit = async (draft: string, input?: HTMLInputElement) => {
     if (!onBudgetAmountCommit) return;
-    const parsed = Number.parseFloat(budgetDraft);
+    const parsed = Number.parseFloat(draft);
     if (!Number.isFinite(parsed)) {
-      setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+      if (input) input.value = (category.budgetAmount / 100).toFixed(2);
       return;
     }
 
     const normalized = Math.max(0, Math.round(parsed * 100) / 100);
     const current = Math.round(category.budgetAmount) / 100;
-    setBudgetDraft(normalized.toFixed(2));
+    if (input) input.value = normalized.toFixed(2);
     if (normalized === current) return;
     try {
       await onBudgetAmountCommit(category.id, normalized);
     } catch {
-      setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+      if (input) input.value = (category.budgetAmount / 100).toFixed(2);
     }
   };
 
@@ -99,22 +92,27 @@ export function CategoryItem({
             Inline budget
           </label>
           <Input
+            key={`${category.id}-${category.budgetAmount}`}
             id={`budget-${category.id}`}
             type="number"
             step="0.01"
             min="0"
-            value={budgetDraft}
-            onChange={(event) => setBudgetDraft(event.target.value)}
-            onBlur={() => {
-              void handleBudgetCommit();
+            defaultValue={(category.budgetAmount / 100).toFixed(2)}
+            onBlur={async (event) => {
+              const input = event.target;
+              const draft = input.value;
+              await handleBudgetCommit(draft, input);
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                void handleBudgetCommit();
+                const input = event.target as HTMLInputElement;
+                const draft = input.value;
+                void handleBudgetCommit(draft, input);
               }
               if (event.key === "Escape") {
-                setBudgetDraft((category.budgetAmount / 100).toFixed(2));
+                const nextValue = (category.budgetAmount / 100).toFixed(2);
+                (event.target as HTMLInputElement).value = nextValue;
               }
             }}
             className="h-7 w-28 text-xs"

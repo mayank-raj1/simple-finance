@@ -3,7 +3,7 @@
  */
 
 import { DateFormat, DateFormatDetectionResult } from '@/lib/types/csvImport';
-import { parse, isValid } from 'date-fns';
+import { format as formatDateFn, parse, isValid } from 'date-fns';
 
 const DATE_FORMAT_PATTERNS: Record<DateFormat, string> = {
   [DateFormat.MM_DD_YYYY]: 'MM/dd/yyyy',
@@ -83,9 +83,17 @@ export function getDateFnsPattern(format: DateFormat): string {
  */
 export function formatDateWithFormat(date: Date, format: DateFormat): string {
   const pattern = DATE_FORMAT_PATTERNS[format];
+
+  // Guard against invalid Date objects to avoid date-fns/format throwing,
+  // and fall back to the runtime's locale formatting if needed.
+  if (!isValid(date)) {
+    return date.toLocaleDateString();
+  }
+
   try {
-    return require('date-fns').format(date, pattern);
+    return formatDateFn(date, pattern);
   } catch {
+    // Fallback to locale-based formatting if date-fns.format fails
     return date.toLocaleDateString();
   }
 }

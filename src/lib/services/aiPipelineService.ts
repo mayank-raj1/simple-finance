@@ -647,7 +647,7 @@ Rules:
     const ai = aiById.get(item.id);
     let categoryId = ai?.categoryId ?? null;
     let confidence = ai?.confidence ?? 0.3;
-    let subcategory = ai?.subcategory ?? null;
+    const subcategory = ai?.subcategory ?? null;
     let source: CategorizationResult["source"] = ai ? "ai" : "default";
 
     if (!categoryId && sourceContext?.defaultCategory && validCategoryIds.has(sourceContext.defaultCategory)) {

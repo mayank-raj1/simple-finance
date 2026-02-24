@@ -18,46 +18,39 @@ import {
 import { Rule, RuleFormData } from "@/lib/types/rule";
 
 export function useRules() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [rules, setRules] = useState<Rule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     if (!user) {
-      setLoading(false);
       return;
     }
 
-    try {
-      const rulesRef = collection(getDb(), "users", user.uid, "rules");
-      const q = query(rulesRef, orderBy("order", "asc"));
+    const rulesRef = collection(getDb(), "users", user.uid, "rules");
+    const q = query(rulesRef, orderBy("order", "asc"));
 
-      // Set up real-time listener
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          const rulesData = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          })) as Rule[];
-          setRules(rulesData);
-          setLoading(false);
-          setError(null);
-        },
-        (err) => {
-          console.error("Error fetching rules:", err);
-          setError(err as Error);
-          setLoading(false);
-        }
-      );
+    // Set up real-time listener
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const rulesData = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Rule[];
+        setRules(rulesData);
+        setLoading(false);
+        setError(null);
+      },
+      (err) => {
+        console.error("Error fetching rules:", err);
+        setError(err as Error);
+        setLoading(false);
+      }
+    );
 
-      return () => unsubscribe();
-    } catch (err) {
-      console.error("Error setting up rules listener:", err);
-      setError(err as Error);
-      setLoading(false);
-    }
+    return () => unsubscribe();
   }, [user]);
 
   const addRule = async (data: RuleFormData) => {
@@ -82,7 +75,7 @@ export function useRules() {
 
   return {
     rules,
-    loading,
+    loading: authLoading || (user ? loading : false),
     error,
     addRule,
     editRule,
