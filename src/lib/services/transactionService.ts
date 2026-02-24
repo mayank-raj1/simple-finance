@@ -129,11 +129,17 @@ export async function updateTransaction(
     updateData.categoryId = normalizedCategoryId;
 
     if (!normalizedCategoryId) {
+      // Category cleared: also clear denormalized fields.
       updateData.categoryName = null;
       updateData.categoryColor = null;
     } else {
-      updateData.categoryName = categoryName || null;
-      updateData.categoryColor = categoryColor || null;
+      // Category set: only update denormalized fields when values are provided.
+      if (categoryName !== undefined) {
+        updateData.categoryName = categoryName || null;
+      }
+      if (categoryColor !== undefined) {
+        updateData.categoryColor = categoryColor || null;
+      }
     }
   }
   if (data.tagIds !== undefined) updateData.tagIds = data.tagIds;
