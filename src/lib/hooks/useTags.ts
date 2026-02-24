@@ -24,6 +24,9 @@ export function useTags() {
 
   useEffect(() => {
     if (!user) {
+      setTags([]);
+      setLoading(false);
+      setError(null);
       return;
     }
 
