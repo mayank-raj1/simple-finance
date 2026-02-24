@@ -83,5 +83,17 @@ export function getDateFnsPattern(format: DateFormat): string {
  */
 export function formatDateWithFormat(date: Date, format: DateFormat): string {
   const pattern = DATE_FORMAT_PATTERNS[format];
-  return formatDateFn(date, pattern);
+
+  // Guard against invalid Date objects to avoid date-fns/format throwing,
+  // and fall back to the runtime's locale formatting if needed.
+  if (!isValid(date)) {
+    return date.toLocaleDateString();
+  }
+
+  try {
+    return formatDateFn(date, pattern);
+  } catch {
+    // Fallback to locale-based formatting if date-fns.format fails
+    return date.toLocaleDateString();
+  }
 }
