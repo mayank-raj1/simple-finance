@@ -4,7 +4,7 @@ export interface ParsedTransaction {
   name: string;
   rawDescription?: string;
   cleanedMerchant?: string;
-  amount: number; // In cents, always stored as positive value; `type` determines direction
+  amount: number; // In cents, signed value (may be negative or positive); use with `type` to determine direction
   type: "income" | "expense";
   categoryId?: string;
   aiSuggestedCategoryId?: string;
