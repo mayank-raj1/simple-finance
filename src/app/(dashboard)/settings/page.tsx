@@ -1,24 +1,42 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/lib/hooks/use-toast";
 import { SUPPORTED_CURRENCIES, DATE_FORMATS } from "@/lib/types/user";
 import { exportAllData, downloadAsJSON, exportTransactionsAsCSV, downloadAsCSV } from "@/lib/services/exportService";
 import { getTransactions } from "@/lib/services/transactionService";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
-import { Download, FileJson, FileSpreadsheet } from "lucide-react";
+import { deleteCurrentAccount } from "@/lib/firebase/auth";
+import { AlertTriangle, Download, FileJson, FileSpreadsheet, Trash2 } from "lucide-react";
 
 export default function SettingsPage() {
   const { user, userProfile, logOut } = useAuth();
+  const router = useRouter();
   const { toast } = useToast();
   const [exportingJSON, setExportingJSON] = useState(false);
   const [exportingCSV, setExportingCSV] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const deletePhrase = "DELETE";
+  const canDeleteAccount = deleteConfirmation.trim() === deletePhrase;
 
   const handleExportJSON = async () => {
     if (!user) return;
@@ -68,6 +86,50 @@ export default function SettingsPage() {
       });
     } finally {
       setExportingCSV(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!user || !canDeleteAccount) return;
+
+    setDeletingAccount(true);
+    try {
+      await deleteCurrentAccount();
+      toast({
+        title: "Account deleted",
+        description: "Your account and data have been permanently deleted.",
+      });
+      setDeleteDialogOpen(false);
+      router.push("/login");
+    } catch (error) {
+      console.error("Delete account error:", error);
+      const errorCode =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        typeof (error as { code: unknown }).code === "string"
+          ? ((error as { code: string }).code)
+          : "";
+
+      let description = "Failed to delete your account. Please try again.";
+      if (
+        errorCode === "auth/popup-closed-by-user" ||
+        errorCode === "auth/cancelled-popup-request"
+      ) {
+        description = "Google re-authentication was cancelled. Account deletion was not started.";
+      } else if (errorCode === "auth/popup-blocked") {
+        description = "Popup was blocked. Please allow popups and try again.";
+      } else if (errorCode === "auth/requires-recent-login") {
+        description = "Please sign in again and retry account deletion.";
+      }
+
+      toast({
+        title: "Delete failed",
+        description,
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -244,12 +306,91 @@ export default function SettingsPage() {
                 Permanently delete your account and all data
               </p>
             </div>
-            <Button variant="destructive" disabled>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setDeleteConfirmation("");
+                setDeleteDialogOpen(true);
+              }}
+            >
               Delete Account
             </Button>
           </div>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (deletingAccount) return;
+          setDeleteDialogOpen(open);
+        }}
+      >
+        <DialogContent className="border-red-900/50 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-5 w-5" />
+              Delete Account Permanently
+            </DialogTitle>
+            <DialogDescription>
+              This will permanently delete your account and all stored data (transactions,
+              categories, tags, rules, chats, and imports). This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="rounded-lg border border-red-900/40 bg-red-950/20 p-3 text-sm">
+              <p className="font-medium text-red-500">Before continuing</p>
+              <p className="mt-1 text-muted-foreground">
+                A Google re-authentication popup will open for security before deletion starts.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="delete-confirmation">
+                Type <span className="font-mono font-semibold">{deletePhrase}</span> to confirm
+              </Label>
+              <Input
+                id="delete-confirmation"
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+                placeholder={deletePhrase}
+                autoComplete="off"
+                disabled={deletingAccount}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={deletingAccount}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteAccount}
+              disabled={!canDeleteAccount || deletingAccount}
+            >
+              {deletingAccount ? (
+                <>
+                  <LoadingSpinner size="sm" className="mr-2" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Account
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

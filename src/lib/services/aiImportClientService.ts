@@ -4,9 +4,9 @@ import {
   CleanupBatchItem,
   MerchantCleanupResult,
 } from "@/lib/types/aiImport";
+import { auth } from "@/lib/firebase/config";
 
 interface CategorizeSingleInput {
-  userId: string;
   rawDescription: string;
   cleanedMerchant: string;
   importSourceId?: string | null;
@@ -14,11 +14,23 @@ interface CategorizeSingleInput {
 }
 
 interface CleanupSingleInput {
-  userId: string;
   rawDescription: string;
   overrideCleanedName?: string;
   categoryId?: string | null;
   applyToExistingTransactions?: boolean;
+}
+
+async function getAuthHeaders(): Promise<HeadersInit> {
+  const currentUser = auth().currentUser;
+  if (!currentUser) {
+    throw new Error("Not authenticated");
+  }
+
+  const token = await currentUser.getIdToken();
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
 }
 
 async function parseJsonResponse<T>(response: Response): Promise<T> {
@@ -31,25 +43,30 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
 }
 
 export async function cleanupMerchantRequest(
-  input: CleanupSingleInput
+  input: CleanupSingleInput & { userId?: string }
 ): Promise<MerchantCleanupResult> {
   const response = await fetch("/api/ai/merchant/cleanup", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    headers: await getAuthHeaders(),
+    body: JSON.stringify({
+      rawDescription: input.rawDescription,
+      overrideCleanedName: input.overrideCleanedName,
+      categoryId: input.categoryId,
+      applyToExistingTransactions: input.applyToExistingTransactions,
+    }),
   });
 
   return parseJsonResponse<MerchantCleanupResult>(response);
 }
 
 export async function cleanupMerchantBatchRequest(
-  userId: string,
+  _userId: string,
   items: CleanupBatchItem[]
 ): Promise<Record<string, MerchantCleanupResult>> {
   const response = await fetch("/api/ai/merchant/cleanup-batch", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ userId, items }),
+    headers: await getAuthHeaders(),
+    body: JSON.stringify({ items }),
   });
 
   const payload = await parseJsonResponse<{ results: Record<string, MerchantCleanupResult> }>(
@@ -59,26 +76,31 @@ export async function cleanupMerchantBatchRequest(
 }
 
 export async function categorizeMerchantRequest(
-  input: CategorizeSingleInput
+  input: CategorizeSingleInput & { userId?: string }
 ): Promise<CategorizationResult> {
   const response = await fetch("/api/ai/categorize", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    headers: await getAuthHeaders(),
+    body: JSON.stringify({
+      rawDescription: input.rawDescription,
+      cleanedMerchant: input.cleanedMerchant,
+      importSourceId: input.importSourceId,
+      type: input.type,
+    }),
   });
 
   return parseJsonResponse<CategorizationResult>(response);
 }
 
 export async function categorizeMerchantBatchRequest(
-  userId: string,
+  _userId: string,
   items: CategorizeBatchItem[],
   importSourceId?: string | null
 ): Promise<Record<string, CategorizationResult>> {
   const response = await fetch("/api/ai/categorize-batch", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ userId, items, importSourceId }),
+    headers: await getAuthHeaders(),
+    body: JSON.stringify({ items, importSourceId }),
   });
 
   const payload = await parseJsonResponse<{ results: Record<string, CategorizationResult> }>(

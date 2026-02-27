@@ -18,6 +18,7 @@ interface CategoryItemProps {
   onDragStart?: (id: string) => void;
   onDragOver?: (id: string) => void;
   onDrop?: () => void;
+  compact?: boolean;
 }
 
 export function CategoryItem({
@@ -30,6 +31,7 @@ export function CategoryItem({
   onDragStart,
   onDragOver,
   onDrop,
+  compact = false,
 }: CategoryItemProps) {
   const canDelete = !category.isDefault && onDelete;
   const handleBudgetCommit = async (draft: string, input?: HTMLInputElement) => {
@@ -53,22 +55,25 @@ export function CategoryItem({
 
   return (
     <div
-      draggable={draggable}
-      onDragStart={() => onDragStart?.(category.id)}
+      draggable={draggable && !compact}
+      onDragStart={() => !compact && onDragStart?.(category.id)}
       onDragOver={(event) => {
+        if (!draggable || compact) return;
         event.preventDefault();
         onDragOver?.(category.id);
       }}
-      onDrop={() => onDrop?.()}
+      onDrop={() => !compact && onDrop?.()}
       className="flex items-center gap-3 rounded-lg border p-3"
     >
-      <button
-        type="button"
-        className="cursor-grab text-muted-foreground"
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      {draggable && !compact && (
+        <button
+          type="button"
+          className="cursor-grab text-muted-foreground"
+          aria-label="Drag to reorder"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+      )}
 
       <div
         className="flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold"
@@ -87,37 +92,39 @@ export function CategoryItem({
           <span>Budget:</span>
           <MoneyDisplay amount={category.budgetAmount} />
         </div>
-        <div className="mt-2 flex items-center gap-2">
-          <label htmlFor={`budget-${category.id}`} className="text-xs text-muted-foreground">
-            Inline budget
-          </label>
-          <Input
-            key={`${category.id}-${category.budgetAmount}`}
-            id={`budget-${category.id}`}
-            type="number"
-            step="0.01"
-            min="0"
-            defaultValue={(category.budgetAmount / 100).toFixed(2)}
-            onBlur={async (event) => {
-              const input = event.target;
-              const draft = input.value;
-              await handleBudgetCommit(draft, input);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                const input = event.target as HTMLInputElement;
+        {!compact && (
+          <div className="mt-2 flex items-center gap-2">
+            <label htmlFor={`budget-${category.id}`} className="text-xs text-muted-foreground">
+              Inline budget
+            </label>
+            <Input
+              key={`${category.id}-${category.budgetAmount}`}
+              id={`budget-${category.id}`}
+              type="number"
+              step="0.01"
+              min="0"
+              defaultValue={(category.budgetAmount / 100).toFixed(2)}
+              onBlur={async (event) => {
+                const input = event.target;
                 const draft = input.value;
-                void handleBudgetCommit(draft, input);
-              }
-              if (event.key === "Escape") {
-                const nextValue = (category.budgetAmount / 100).toFixed(2);
-                (event.target as HTMLInputElement).value = nextValue;
-              }
-            }}
-            className="h-7 w-28 text-xs"
-          />
-        </div>
+                await handleBudgetCommit(draft, input);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  const input = event.target as HTMLInputElement;
+                  const draft = input.value;
+                  void handleBudgetCommit(draft, input);
+                }
+                if (event.key === "Escape") {
+                  const nextValue = (category.budgetAmount / 100).toFixed(2);
+                  (event.target as HTMLInputElement).value = nextValue;
+                }
+              }}
+              className="h-7 w-28 text-xs"
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2">

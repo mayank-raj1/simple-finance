@@ -192,6 +192,56 @@ export async function updateTransactionMerchantDetails(
   await updateDoc(transactionRef, updateData);
 }
 
+export async function syncTransactionCategoryMetadata(
+  userId: string,
+  categoryId: string,
+  metadata: {
+    categoryName?: string | null;
+    categoryColor?: string | null;
+  }
+): Promise<{ updatedCount: number }> {
+  const shouldUpdateName = metadata.categoryName !== undefined;
+  const shouldUpdateColor = metadata.categoryColor !== undefined;
+
+  if (!shouldUpdateName && !shouldUpdateColor) {
+    return { updatedCount: 0 };
+  }
+
+  const transactionsRef = getTransactionsRef(userId);
+  const snapshot = await getDocs(query(transactionsRef, where("categoryId", "==", categoryId)));
+
+  if (snapshot.empty) {
+    return { updatedCount: 0 };
+  }
+
+  const docs = snapshot.docs;
+  const BATCH_SIZE = 500;
+
+  for (let i = 0; i < docs.length; i += BATCH_SIZE) {
+    const chunk = docs.slice(i, i + BATCH_SIZE);
+    const batch = writeBatch(getDb());
+
+    chunk.forEach((transactionDoc) => {
+      const updateData: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+
+      if (shouldUpdateName) {
+        updateData.categoryName = metadata.categoryName ?? null;
+      }
+      if (shouldUpdateColor) {
+        updateData.categoryColor = metadata.categoryColor ?? null;
+      }
+
+      batch.update(transactionDoc.ref, updateData);
+    });
+
+    await batch.commit();
+  }
+
+  return { updatedCount: docs.length };
+}
+
 export async function deleteTransaction(
   userId: string,
   transactionId: string

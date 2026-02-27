@@ -5,11 +5,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   getCategories,
   createCategory,
-  updateCategory,
   deleteCategory,
   reorderCategories,
   setCategoryActive,
+  ensureDefaultCategoriesSeeded,
 } from "@/lib/services/categoryService";
+import {
+  updateCategoryAndSyncTransactions,
+  type CategoryEditSyncResult,
+} from "@/lib/services/categoryManagementService";
 import { Category, CategoryFormData, CategoryReorderItem } from "@/lib/types/category";
 
 export function useCategories() {
@@ -23,6 +27,7 @@ export function useCategories() {
 
     try {
       setLoading(true);
+      await ensureDefaultCategoriesSeeded(user.uid);
       const data = await getCategories(user.uid);
       setCategories(data);
       setError(null);
@@ -39,14 +44,19 @@ export function useCategories() {
 
   const addCategory = async (data: CategoryFormData) => {
     if (!user) throw new Error("Not authenticated");
-    await createCategory(user.uid, data);
+    const categoryId = await createCategory(user.uid, data);
     await fetchCategories();
+    return categoryId;
   };
 
-  const editCategory = async (id: string, data: Partial<CategoryFormData>) => {
+  const editCategory = async (
+    id: string,
+    data: Partial<CategoryFormData>
+  ): Promise<CategoryEditSyncResult> => {
     if (!user) throw new Error("Not authenticated");
-    await updateCategory(user.uid, id, data);
+    const result = await updateCategoryAndSyncTransactions(user.uid, id, data);
     await fetchCategories();
+    return result;
   };
 
   const removeCategory = async (id: string) => {

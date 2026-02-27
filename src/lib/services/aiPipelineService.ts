@@ -1,6 +1,5 @@
 import "server-only";
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { z } from "zod";
 import { Category } from "../types/category";
 import { ImportSource } from "../types/income";
@@ -18,10 +17,11 @@ import {
   markMerchantMappingUsed,
   normalizeMerchantPattern,
   upsertMerchantMapping,
-} from "./merchantMappingService";
-import { getCategories } from "./categoryService";
-import { getImportSource } from "./importSourceService";
-import { getTransactions } from "./transactionService";
+} from "./server/merchantMappingServerService";
+import { getCategoriesServer } from "./server/categoryServerService";
+import { getImportSourceServer } from "./server/importSourceServerService";
+import { getTransactionsServer } from "./server/transactionServerService";
+import { getGeminiModel } from "./aiConfig";
 
 interface GeminiCleanupResponse {
   cleanedName: string;
@@ -54,19 +54,6 @@ const geminiBatchCategorizeResponseSchema = z.object({
     })
   ),
 });
-
-let geminiClient: GoogleGenerativeAI | null = null;
-
-function getGeminiClient(): GoogleGenerativeAI {
-  if (!geminiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is not configured.");
-    }
-    geminiClient = new GoogleGenerativeAI(apiKey);
-  }
-  return geminiClient;
-}
 
 function clampConfidence(value: number | undefined, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -116,8 +103,7 @@ function truncateForPrompt(value: string, maxLength: number = 200): string {
 }
 
 async function runGeminiPrompt<T>(prompt: string): Promise<T> {
-  const model = getGeminiClient().getGenerativeModel({ model: "gemini-1.5-flash" });
-  const result = await model.generateContent(prompt);
+  const result = await getGeminiModel().generateContent(prompt);
   const text = stripCodeFence(result.response.text());
   return JSON.parse(text) as T;
 }
@@ -149,7 +135,7 @@ async function getMerchantConsistencyContext(userId: string): Promise<string> {
 }
 
 async function getRecentCategorizationContext(userId: string, type: "expense" | "income"): Promise<string> {
-  const transactions = await getTransactions(userId, { type }, 50);
+  const transactions = await getTransactionsServer(userId, { type }, 50);
   const filtered = transactions
     .filter((transaction) => Boolean(transaction.categoryId))
     .slice(0, 50);
@@ -170,7 +156,7 @@ async function getAvailableCategories(
   userId: string,
   type: "expense" | "income"
 ): Promise<Category[]> {
-  const categories = await getCategories(userId);
+  const categories = await getCategoriesServer(userId);
   return categories.filter(
     (category) =>
       category.isActive &&
@@ -183,7 +169,7 @@ async function getSourceContext(
   sourceId?: string | null
 ): Promise<ImportSource | null> {
   if (!sourceId) return null;
-  return getImportSource(userId, sourceId);
+  return getImportSourceServer(userId, sourceId);
 }
 
 function buildCategoryContext(

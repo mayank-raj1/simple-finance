@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, ArrowLeftRight, Search } from "lucide-react";
+import { Plus, ArrowLeftRight, Search, Tags } from "lucide-react";
 import Link from "next/link";
 import { useTransactions, useMonthlyTotals } from "@/lib/hooks/useTransactions";
 import { TransactionList } from "@/components/transactions/TransactionList";
@@ -13,9 +13,11 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 import { toast } from "sonner";
 import { ImportButton } from "@/components/import/ImportButton";
+import { TransactionCategoryManagerSheet } from "@/components/transactions/TransactionCategoryManagerSheet";
 
 export default function TransactionsPage() {
   const [search, setSearch] = useState("");
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const { transactions, loading, removeTransaction, refetch } = useTransactions();
   const now = new Date();
   const { totals } = useMonthlyTotals(now.getFullYear(), now.getMonth() + 1);
@@ -26,7 +28,7 @@ export default function TransactionsPage() {
     try {
       await removeTransaction(id);
       toast.success("Transaction deleted");
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete transaction");
     }
   };
@@ -57,6 +59,10 @@ export default function TransactionsPage() {
         description="View and manage your transactions"
         actions={
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setCategoryManagerOpen(true)}>
+              <Tags className="mr-2 h-4 w-4" />
+              Manage Categories
+            </Button>
             <ImportButton onComplete={refetch} />
             <Button asChild>
               <Link href="/transactions/new">
@@ -145,6 +151,11 @@ export default function TransactionsPage() {
           </CardContent>
         </Card>
       )}
+
+      <TransactionCategoryManagerSheet
+        open={categoryManagerOpen}
+        onOpenChange={setCategoryManagerOpen}
+      />
     </div>
   );
 }

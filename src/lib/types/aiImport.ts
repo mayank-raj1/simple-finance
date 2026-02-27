@@ -55,7 +55,6 @@ export const cleanupBatchItemSchema = z.object({
 });
 
 export const cleanupRequestSchema = z.object({
-  userId: z.string().min(1),
   rawDescription: z.string().min(1),
   overrideCleanedName: z.string().optional(),
   categoryId: z.string().nullable().optional(),
@@ -63,7 +62,6 @@ export const cleanupRequestSchema = z.object({
 });
 
 export const cleanupBatchRequestSchema = z.object({
-  userId: z.string().min(1),
   items: z.array(cleanupBatchItemSchema),
 });
 

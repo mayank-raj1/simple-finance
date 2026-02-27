@@ -12,6 +12,7 @@ interface CategoryListProps {
   onDragStart?: (id: string) => void;
   onDragOver?: (id: string) => void;
   onDrop?: () => void;
+  compact?: boolean;
 }
 
 export function CategoryList({
@@ -23,6 +24,7 @@ export function CategoryList({
   onDragStart,
   onDragOver,
   onDrop,
+  compact = false,
 }: CategoryListProps) {
   if (categories.length === 0) {
     return <p className="py-4 text-center text-sm text-muted-foreground">No categories in this group</p>;
@@ -38,10 +40,11 @@ export function CategoryList({
           onDelete={onDelete}
           onToggleActive={onToggleActive}
           onBudgetAmountCommit={onBudgetAmountCommit}
-          draggable
+          draggable={!compact}
           onDragStart={onDragStart}
           onDragOver={onDragOver}
           onDrop={onDrop}
+          compact={compact}
         />
       ))}
     </div>
