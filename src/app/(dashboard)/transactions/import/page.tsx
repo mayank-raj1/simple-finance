@@ -17,7 +17,6 @@ import {
   touchImportSourceLastUsed,
 } from "@/lib/services/importSourceService";
 import { applyRules } from "@/lib/utils/ruleEngine";
-import { categorizeMerchantBatchRequest } from "@/lib/services/aiImportClientService";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle } from "lucide-react";
@@ -41,15 +40,18 @@ export default function ImportPage() {
   const [selectedSourceName, setSelectedSourceName] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<ParsedTransaction[]>([]);
   const [loading, setLoading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
   const [emptyParseMessage, setEmptyParseMessage] = useState<string | null>(null);
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
 
-  const combinedLoading = loading || cleanupLoading;
+  const combinedLoading = loading || cleanupLoading || preparing;
 
   const handleSourceSelect = (sourceId: string | null, sourceName?: string) => {
     setSelectedSourceId(sourceId);
     setSelectedSourceName(sourceName || null);
     setEmptyParseMessage(null);
+    setScanMessage(null);
     setStep("upload");
   };
 
@@ -60,18 +62,26 @@ export default function ImportPage() {
     }
 
     try {
-      setLoading(true);
+      setPreparing(true);
       setEmptyParseMessage(null);
+      setScanMessage(
+        `Running AI merchant cleanup and categorization on ${parsedTransactions.length} transaction${parsedTransactions.length !== 1 ? "s" : ""}.`
+      );
 
       const cleanupResults = await cleanupBatch(
         user.uid,
         parsedTransactions.map((transaction) => ({
           id: transaction.id,
           rawDescription: transaction.rawDescription || transaction.name,
-        }))
+          type: transaction.type,
+        })),
+        {
+          includeCategorization: true,
+          importSourceId: selectedSourceId,
+        }
       );
 
-      const merchantCleaned: ParsedTransaction[] = parsedTransactions.map((transaction) => {
+      const withAiCategories: ParsedTransaction[] = parsedTransactions.map((transaction) => {
         const cleanup = cleanupResults[transaction.id];
         const cleanedMerchant = cleanup?.cleanedName || transaction.name;
         return {
@@ -83,30 +93,6 @@ export default function ImportPage() {
           categorizationConfidence: cleanup?.confidence || 0.3,
           categorizationTier: cleanup?.tier || "red",
           categorizationSource: cleanup?.source || "fallback",
-        };
-      });
-
-      const categorizationResults = await categorizeMerchantBatchRequest(
-        user.uid,
-        merchantCleaned.map((transaction) => ({
-          id: transaction.id,
-          rawDescription: transaction.rawDescription || transaction.name,
-          cleanedMerchant: transaction.cleanedMerchant || transaction.name,
-          type: transaction.type,
-        })),
-        selectedSourceId
-      );
-
-      const withAiCategories: ParsedTransaction[] = merchantCleaned.map((transaction) => {
-        const categorization = categorizationResults[transaction.id];
-        return {
-          ...transaction,
-          aiSuggestedCategoryId: categorization?.categoryId || transaction.categoryId,
-          categoryId: categorization?.categoryId || transaction.categoryId,
-          categorizationConfidence:
-            categorization?.confidence ?? transaction.categorizationConfidence,
-          categorizationTier: categorization?.tier || transaction.categorizationTier,
-          categorizationSource: categorization?.source || transaction.categorizationSource,
         };
       });
 
@@ -137,18 +123,24 @@ export default function ImportPage() {
 
       setTransactions(withRules);
       setStep("preview");
+      setScanMessage(null);
 
       const greenCount = withRules.filter((t) => t.categorizationTier === "green").length;
       const yellowCount = withRules.filter((t) => t.categorizationTier === "yellow").length;
       const redCount = withRules.filter((t) => t.categorizationTier === "red").length;
       toast.success(
-        `Prepared ${withRules.length} transactions (${greenCount} green / ${yellowCount} yellow / ${redCount} red)`
+        `AI scan complete. Prepared ${withRules.length} transactions (${greenCount} green / ${yellowCount} yellow / ${redCount} red)`
       );
     } catch (error) {
       console.error("Error preparing import:", error);
-      toast.error("Failed to run AI cleanup and categorization.");
+      const details =
+        error instanceof Error
+          ? error.message
+          : "Failed to run AI cleanup and categorization.";
+      setScanMessage(null);
+      toast.error(details);
     } finally {
-      setLoading(false);
+      setPreparing(false);
     }
   };
 
@@ -295,6 +287,7 @@ export default function ImportPage() {
   const handleCancel = () => {
     setTransactions([]);
     setEmptyParseMessage(null);
+    setScanMessage(null);
     setStep("upload");
   };
 
@@ -304,6 +297,7 @@ export default function ImportPage() {
     setSelectedSourceName(null);
     setImportedCount(0);
     setEmptyParseMessage(null);
+    setScanMessage(null);
     setStep("source");
   };
 
@@ -361,11 +355,20 @@ export default function ImportPage() {
       {step === "source" && <ImportSourceSelector onSelect={handleSourceSelect} />}
 
       {step === "upload" && (
-        <ImportUploader
-          onParse={handleParse}
-          onEmptyParse={(message) => setEmptyParseMessage(message || null)}
-          emptyParseMessage={emptyParseMessage}
-        />
+        <div className="space-y-4">
+          <ImportUploader
+            onParse={handleParse}
+            onEmptyParse={(message) => setEmptyParseMessage(message || null)}
+            emptyParseMessage={emptyParseMessage}
+            busy={preparing || cleanupLoading}
+            busyMessage={scanMessage || "Running AI scan. You will be moved to Review automatically when it finishes."}
+          />
+          {(preparing || cleanupLoading) && (
+            <p className="text-sm text-secondary">
+              Next step is automatic: once AI scan completes, you will land on the Review step.
+            </p>
+          )}
+        </div>
       )}
 
       {step === "preview" && (

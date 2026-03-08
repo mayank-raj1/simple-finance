@@ -39,8 +39,8 @@ export function TrendIndicator({
       className={cn(
         'inline-flex items-center font-medium',
         sizeClasses[size],
-        isPositive && 'text-green-600',
-        isNegative && 'text-red-600',
+        isPositive && 'text-success',
+        isNegative && 'text-danger',
         isNeutral && 'text-secondary',
         className
       )}

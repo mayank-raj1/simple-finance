@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search, Sparkles, Tags } from "lucide-react";
+import { Plus, Search, Tags } from "lucide-react";
 import { toast } from "sonner";
 import { useCategories } from "@/lib/hooks/useCategories";
 import { Category, CategoryFormData, CategoryType } from "@/lib/types/category";
@@ -9,7 +9,6 @@ import { CategoryForm } from "@/components/categories/CategoryForm";
 import { CategoryList } from "@/components/categories/CategoryList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -158,21 +157,15 @@ export function TransactionCategoryManagerSheet({
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="border-b bg-gradient-to-b from-muted/60 to-background">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <SheetTitle className="flex items-center gap-2 text-lg">
-                  <Tags className="h-4 w-4 text-primary" />
-                  Category Control Panel
-                </SheetTitle>
-                <SheetDescription>
-                  Manage transaction categories without leaving this page.
-                </SheetDescription>
-              </div>
-              <Badge variant="secondary" className="gap-1">
-                <Sparkles className="h-3 w-3" />
-                In-Context
-              </Badge>
+          <SheetHeader className="border-b bg-background pr-14 sm:pr-16">
+            <div className="space-y-1">
+              <SheetTitle className="flex items-center gap-2 text-lg">
+                <Tags className="h-4 w-4 text-primary" />
+                Manage Categories
+              </SheetTitle>
+              <SheetDescription>
+                Create, edit, and organize transaction categories without leaving this page.
+              </SheetDescription>
             </div>
 
             <div className="grid grid-cols-3 gap-2 pt-3">

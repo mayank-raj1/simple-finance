@@ -69,7 +69,9 @@ GEMINI_API_KEY=your_gemini_api_key
 FIREBASE_ADMIN_PROJECT_ID=your_project_id
 FIREBASE_ADMIN_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your_project_id.iam.gserviceaccount.com
 # Keep literal \\n escapes in env files; the app converts them at runtime
-FIREBASE_ADMIN_PRIVATE_KEY=\"-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n\"
+FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n"
+# Optional alternative: full service-account JSON (raw JSON string or base64 JSON)
+# FIREBASE_ADMIN_CREDENTIALS_JSON=
 ```
 
 ### 4. Firebase Console Setup

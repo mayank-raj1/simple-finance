@@ -281,7 +281,7 @@ export default function SettingsPage() {
       {/* Danger Zone */}
       <Card className="border-red-900">
         <CardHeader>
-          <CardTitle className="text-red-600">Danger Zone</CardTitle>
+          <CardTitle className="text-danger">Danger Zone</CardTitle>
           <CardDescription>Irreversible actions</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -301,7 +301,7 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-red-600">Delete Account</p>
+              <p className="font-medium text-danger">Delete Account</p>
               <p className="text-sm text-muted-foreground">
                 Permanently delete your account and all data
               </p>
@@ -328,7 +328,7 @@ export default function SettingsPage() {
       >
         <DialogContent className="border-red-900/50 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
+            <DialogTitle className="flex items-center gap-2 text-danger">
               <AlertTriangle className="h-5 w-5" />
               Delete Account Permanently
             </DialogTitle>

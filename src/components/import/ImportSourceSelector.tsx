@@ -15,6 +15,10 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, CreditCard, SkipForward } from "lucide-react";
+import {
+  DARK_CARD_SURFACE,
+  getAccessibleAccentStyles,
+} from "@/lib/utils/colorContrast";
 
 interface ImportSourceSelectorProps {
   onSelect: (sourceId: string | null, sourceName?: string) => void;
@@ -64,24 +68,33 @@ export function ImportSourceSelector({ onSelect }: ImportSourceSelectorProps) {
         {/* Existing sources */}
         {sources.length > 0 && (
           <div className="space-y-2">
-            {sources.map((source) => (
-              <button
-                key={source.id}
-                onClick={() => onSelect(source.id, source.name)}
-                className="w-full flex items-center gap-3 p-3 rounded-lg border border-gray-700 hover:border-gray-500 hover:bg-gray-800/50 transition-colors text-left"
-              >
-                <div
-                  className="h-8 w-8 rounded-full flex items-center justify-center"
-                  style={{ backgroundColor: source.color + "20" }}
+            {sources.map((source) => {
+              const accent = getAccessibleAccentStyles(source.color, DARK_CARD_SURFACE);
+
+              return (
+                <button
+                  key={source.id}
+                  onClick={() => onSelect(source.id, source.name)}
+                  className="w-full flex items-center gap-3 p-3 rounded-lg border border-gray-700 hover:border-gray-400 hover:bg-gray-800/50 transition-colors text-left"
                 >
-                  <CreditCard className="h-4 w-4" style={{ color: source.color }} />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-sm">{source.name}</p>
-                  <p className="text-xs text-gray-500 capitalize">{source.type.replace("_", " ")}</p>
-                </div>
-              </button>
-            ))}
+                  <div
+                    className="flex h-8 w-8 items-center justify-center rounded-full border"
+                    style={{
+                      backgroundColor: accent.backgroundColor,
+                      borderColor: accent.borderColor,
+                    }}
+                  >
+                    <CreditCard className="h-4 w-4" style={{ color: accent.color }} />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-sm">{source.name}</p>
+                    <p className="text-xs text-tertiary capitalize">
+                      {source.type.replace("_", " ")}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -139,7 +152,7 @@ export function ImportSourceSelector({ onSelect }: ImportSourceSelectorProps) {
         {/* Skip */}
         <Button
           variant="ghost"
-          className="w-full text-gray-400"
+          className="w-full text-muted-foreground"
           onClick={() => onSelect(null)}
         >
           <SkipForward className="mr-2 h-4 w-4" />

@@ -16,7 +16,7 @@ export function ImportComplete({ count, onClose }: ImportCompleteProps) {
   return (
     <div className="flex flex-col items-center justify-center py-12 space-y-6">
       <div className="rounded-full bg-green-100 p-6">
-        <CheckCircle className="h-16 w-16 text-green-600" />
+        <CheckCircle className="h-16 w-16 text-success" />
       </div>
 
       <div className="text-center space-y-2">

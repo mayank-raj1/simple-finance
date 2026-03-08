@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { categorizeMerchant } from "@/lib/services/aiPipelineService";
 import { requireAuthenticatedUser, RequestAuthError } from "@/lib/server/auth";
-
-const categorizeRequestBodySchema = z.object({
-  rawDescription: z.string().min(1),
-  cleanedMerchant: z.string().min(1),
-  importSourceId: z.string().nullable().optional(),
-  type: z.enum(["income", "expense"]).optional(),
-});
+import { categorizeRequestSchema } from "@/lib/types/aiImport";
+import { z } from "zod";
 
 export async function POST(request: NextRequest) {
   try {
     const { userId } = await requireAuthenticatedUser(request);
-    const body = categorizeRequestBodySchema.parse(await request.json());
+    const body = categorizeRequestSchema.parse(await request.json());
 
     const result = await categorizeMerchant(userId, {
       rawDescription: body.rawDescription,
@@ -28,9 +22,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid categorization request." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid categorization request.", details: error.flatten() },
+        { status: 400 }
+      );
     }
     console.error("Categorization failed", error);
-    return NextResponse.json({ error: "Categorization failed." }, { status: 500 });
+    const details =
+      process.env.NODE_ENV === "development" && error instanceof Error
+        ? error.message
+        : undefined;
+    return NextResponse.json({ error: "Categorization failed.", details }, { status: 500 });
   }
 }

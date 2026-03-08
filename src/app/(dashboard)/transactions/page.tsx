@@ -85,7 +85,7 @@ export default function TransactionsPage() {
           <CardContent>
             <MoneyDisplay
               amount={totals.income}
-              className="text-2xl font-bold text-green-600"
+              className="text-2xl font-bold text-success"
             />
           </CardContent>
         </Card>
@@ -98,7 +98,7 @@ export default function TransactionsPage() {
           <CardContent>
             <MoneyDisplay
               amount={totals.expenses}
-              className="text-2xl font-bold text-red-600"
+              className="text-2xl font-bold text-danger"
             />
           </CardContent>
         </Card>

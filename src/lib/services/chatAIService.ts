@@ -1,22 +1,15 @@
-import { auth } from "@/lib/firebase/config";
-
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const currentUser = auth().currentUser;
-  if (!currentUser) {
-    throw new Error("Not authenticated");
-  }
-
-  const token = await currentUser.getIdToken();
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
-}
+import { fetchWithFirebaseAuth } from "@/lib/services/firebaseAuthenticatedApiClient";
 
 async function parseJsonResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error || "Chat AI request failed.");
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string; details?: unknown }
+      | null;
+    const baseMessage = payload?.error || "Chat AI request failed.";
+    if (typeof payload?.details === "string" && payload.details.trim()) {
+      throw new Error(`${baseMessage} Details: ${payload.details}`);
+    }
+    throw new Error(baseMessage);
   }
 
   return (await response.json()) as T;
@@ -27,9 +20,8 @@ export async function sendChatMessage(
   chatId: string,
   userMessage: string
 ): Promise<string> {
-  const response = await fetch("/api/ai/chat/respond", {
+  const response = await fetchWithFirebaseAuth("/api/ai/chat/respond", {
     method: "POST",
-    headers: await getAuthHeaders(),
     body: JSON.stringify({ chatId, message: userMessage }),
   });
 
@@ -38,9 +30,8 @@ export async function sendChatMessage(
 }
 
 export async function generateChatTitle(firstMessage: string): Promise<string> {
-  const response = await fetch("/api/ai/chat/title", {
+  const response = await fetchWithFirebaseAuth("/api/ai/chat/title", {
     method: "POST",
-    headers: await getAuthHeaders(),
     body: JSON.stringify({ firstMessage }),
   });
 

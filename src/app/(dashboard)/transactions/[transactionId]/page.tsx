@@ -224,13 +224,13 @@ export default function TransactionDetailPage() {
             <div className="flex items-center gap-4">
               <div
                 className={`h-14 w-14 rounded-full flex items-center justify-center ${
-                  isIncome ? "bg-green-900/50" : "bg-red-900/50"
+                  isIncome ? "bg-success-soft" : "bg-danger-soft"
                 }`}
               >
                 {isIncome ? (
-                  <ArrowDownRight className="h-7 w-7 text-green-400" />
+                  <ArrowDownRight className="h-7 w-7 text-success" />
                 ) : (
-                  <ArrowUpRight className="h-7 w-7 text-red-400" />
+                  <ArrowUpRight className="h-7 w-7 text-danger" />
                 )}
               </div>
               <div>
@@ -240,7 +240,7 @@ export default function TransactionDetailPage() {
             </div>
             <MoneyDisplay
               amount={transaction.amount}
-              className={`text-3xl font-bold ${isIncome ? "text-green-600" : "text-red-600"}`}
+              className={`text-3xl font-bold ${isIncome ? "text-success" : "text-danger"}`}
             />
           </div>
         </CardContent>
@@ -291,7 +291,6 @@ export default function TransactionDetailPage() {
             <span>
               Confidence: {(transaction.categorizationConfidence || 0).toFixed(2)}
             </span>
-            {transaction.categorizationTier && <span>Tier: {transaction.categorizationTier}</span>}
             {transaction.categorizationSource && <span>Source: {transaction.categorizationSource}</span>}
           </div>
 

@@ -4,7 +4,7 @@ import {
   CleanupBatchItem,
   MerchantCleanupResult,
 } from "@/lib/types/aiImport";
-import { auth } from "@/lib/firebase/config";
+import { fetchWithFirebaseAuth } from "@/lib/services/firebaseAuthenticatedApiClient";
 
 interface CategorizeSingleInput {
   rawDescription: string;
@@ -20,23 +20,24 @@ interface CleanupSingleInput {
   applyToExistingTransactions?: boolean;
 }
 
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const currentUser = auth().currentUser;
-  if (!currentUser) {
-    throw new Error("Not authenticated");
-  }
-
-  const token = await currentUser.getIdToken();
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
+interface CleanupBatchRequestOptions {
+  includeCategorization?: boolean;
+  importSourceId?: string | null;
 }
 
 async function parseJsonResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error || "AI request failed.");
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string; details?: unknown }
+      | null;
+    const baseMessage = payload?.error || "AI request failed.";
+    if (typeof payload?.details === "string" && payload.details.trim()) {
+      throw new Error(`${baseMessage} Details: ${payload.details}`);
+    }
+    if (payload?.details) {
+      throw new Error(`${baseMessage} Details: ${JSON.stringify(payload.details)}`);
+    }
+    throw new Error(baseMessage);
   }
 
   return (await response.json()) as T;
@@ -45,9 +46,8 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
 export async function cleanupMerchantRequest(
   input: CleanupSingleInput & { userId?: string }
 ): Promise<MerchantCleanupResult> {
-  const response = await fetch("/api/ai/merchant/cleanup", {
+  const response = await fetchWithFirebaseAuth("/api/ai/merchant/cleanup", {
     method: "POST",
-    headers: await getAuthHeaders(),
     body: JSON.stringify({
       rawDescription: input.rawDescription,
       overrideCleanedName: input.overrideCleanedName,
@@ -61,12 +61,16 @@ export async function cleanupMerchantRequest(
 
 export async function cleanupMerchantBatchRequest(
   _userId: string,
-  items: CleanupBatchItem[]
+  items: CleanupBatchItem[],
+  options?: CleanupBatchRequestOptions
 ): Promise<Record<string, MerchantCleanupResult>> {
-  const response = await fetch("/api/ai/merchant/cleanup-batch", {
+  const response = await fetchWithFirebaseAuth("/api/ai/merchant/cleanup-batch", {
     method: "POST",
-    headers: await getAuthHeaders(),
-    body: JSON.stringify({ items }),
+    body: JSON.stringify({
+      items,
+      includeCategorization: options?.includeCategorization,
+      importSourceId: options?.importSourceId,
+    }),
   });
 
   const payload = await parseJsonResponse<{ results: Record<string, MerchantCleanupResult> }>(
@@ -78,9 +82,8 @@ export async function cleanupMerchantBatchRequest(
 export async function categorizeMerchantRequest(
   input: CategorizeSingleInput & { userId?: string }
 ): Promise<CategorizationResult> {
-  const response = await fetch("/api/ai/categorize", {
+  const response = await fetchWithFirebaseAuth("/api/ai/categorize", {
     method: "POST",
-    headers: await getAuthHeaders(),
     body: JSON.stringify({
       rawDescription: input.rawDescription,
       cleanedMerchant: input.cleanedMerchant,
@@ -97,9 +100,8 @@ export async function categorizeMerchantBatchRequest(
   items: CategorizeBatchItem[],
   importSourceId?: string | null
 ): Promise<Record<string, CategorizationResult>> {
-  const response = await fetch("/api/ai/categorize-batch", {
+  const response = await fetchWithFirebaseAuth("/api/ai/categorize-batch", {
     method: "POST",
-    headers: await getAuthHeaders(),
     body: JSON.stringify({ items, importSourceId }),
   });
 

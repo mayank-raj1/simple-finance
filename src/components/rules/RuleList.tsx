@@ -121,7 +121,7 @@ export function RuleList({
                       variant="ghost"
                       size="icon"
                       onClick={() => onDelete(rule.id)}
-                      className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-950"
+                      className="h-8 w-8 text-danger hover:text-danger hover:bg-red-950"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>

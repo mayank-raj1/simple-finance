@@ -42,7 +42,7 @@ export function BudgetCategoryRow({
 
       <div className="flex items-center justify-between">
         {item.isOverBudget ? (
-          <p className="text-xs text-red-600">
+          <p className="text-xs text-danger">
             Over budget by <MoneyDisplay amount={item.spent - item.budgeted} />
           </p>
         ) : (

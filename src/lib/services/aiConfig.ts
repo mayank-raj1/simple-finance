@@ -1,24 +1,80 @@
 import "server-only";
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { generateText, Output } from "ai";
+import { z } from "zod";
 
-let geminiClient: GoogleGenerativeAI | null = null;
+let googleProvider: ReturnType<typeof createGoogleGenerativeAI> | null = null;
 
-export function getGeminiModelName(): string {
-  return process.env.GEMINI_MODEL || "gemini-1.5-flash";
+function getGeminiApiKey(): string {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured.");
+  }
+
+  return apiKey;
 }
 
-function getGeminiClient(): GoogleGenerativeAI {
-  if (!geminiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is not configured.");
-    }
-    geminiClient = new GoogleGenerativeAI(apiKey);
+export function getGeminiModelName(): string {
+  return process.env.GEMINI_MODEL || "gemini-3-flash-preview";
+}
+
+function getGoogleProvider() {
+  if (!googleProvider) {
+    googleProvider = createGoogleGenerativeAI({
+      apiKey: getGeminiApiKey(),
+    });
   }
-  return geminiClient;
+
+  return googleProvider;
 }
 
 export function getGeminiModel() {
-  return getGeminiClient().getGenerativeModel({ model: getGeminiModelName() });
+  return getGoogleProvider()(getGeminiModelName());
+}
+
+interface StructuredObjectOptions<TSchema extends z.ZodTypeAny> {
+  prompt: string;
+  schema: TSchema;
+  system?: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+}
+
+interface TextGenerationOptions {
+  prompt: string;
+  system?: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+}
+
+export async function generateStructuredObject<TSchema extends z.ZodTypeAny>(
+  options: StructuredObjectOptions<TSchema>
+): Promise<z.infer<TSchema>> {
+  const result = await generateText({
+    model: getGeminiModel(),
+    prompt: options.prompt,
+    system: options.system,
+    maxOutputTokens: options.maxOutputTokens,
+    temperature: options.temperature,
+    maxRetries: 2,
+    output: Output.object({
+      schema: options.schema,
+    }),
+  });
+
+  return options.schema.parse(result.output);
+}
+
+export async function generateModelText(options: TextGenerationOptions): Promise<string> {
+  const result = await generateText({
+    model: getGeminiModel(),
+    prompt: options.prompt,
+    system: options.system,
+    maxOutputTokens: options.maxOutputTokens,
+    temperature: options.temperature,
+    maxRetries: 2,
+  });
+
+  return result.text;
 }

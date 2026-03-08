@@ -121,7 +121,7 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
           </div>
           <Button
             variant="outline"
-            className="w-full justify-start text-red-600 hover:text-red-600"
+            className="w-full justify-start text-danger hover:text-danger"
             onClick={() => {
               logOut();
               onOpenChange(false);

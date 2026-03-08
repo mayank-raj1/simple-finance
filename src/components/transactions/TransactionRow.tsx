@@ -5,7 +5,6 @@ import { Transaction } from "@/lib/types/transaction";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 import { TagBadge } from "@/components/tags/TagBadge";
 import { useTags } from "@/lib/hooks/useTags";
-import { format } from "date-fns";
 import { MoreHorizontal, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import {
   DropdownMenu,
@@ -14,6 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import {
+  DARK_CARD_SURFACE,
+  getAccessibleAccentStyles,
+} from "@/lib/utils/colorContrast";
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -27,14 +30,12 @@ export function TransactionRow({
   onDelete,
 }: TransactionRowProps) {
   const isIncome = transaction.type === "income";
-  const date = transaction.date.toDate();
   const { tags } = useTags();
   const displayMerchant = transaction.cleanedMerchant || transaction.name;
-  const rawDescription =
-    transaction.rawDescription && transaction.rawDescription !== displayMerchant
-      ? transaction.rawDescription
-      : null;
-
+  const categoryAccent = getAccessibleAccentStyles(
+    transaction.categoryColor || "#9E9E9E",
+    DARK_CARD_SURFACE
+  );
   const transactionTags = tags.filter((tag) =>
     transaction.tagIds.includes(tag.id)
   );
@@ -44,13 +45,13 @@ export function TransactionRow({
       {/* Icon */}
       <div
         className={`h-10 w-10 rounded-full flex items-center justify-center ${
-          isIncome ? "bg-green-900/50" : "bg-red-900/50"
+          isIncome ? "bg-success-soft" : "bg-danger-soft"
         }`}
       >
         {isIncome ? (
-          <ArrowDownRight className="h-5 w-5 text-green-400" />
+          <ArrowDownRight className="h-5 w-5 text-success" />
         ) : (
-          <ArrowUpRight className="h-5 w-5 text-red-400" />
+          <ArrowUpRight className="h-5 w-5 text-danger" />
         )}
       </div>
 
@@ -60,38 +61,23 @@ export function TransactionRow({
           <Link
             href={`/transactions/${transaction.id}`}
             className="font-medium text-primary hover:underline"
-            title={rawDescription || undefined}
           >
             {displayMerchant}
           </Link>
-          {transaction.categorizationTier && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                transaction.categorizationTier === "green"
-                  ? "bg-green-500/20 text-green-500"
-                  : transaction.categorizationTier === "yellow"
-                    ? "bg-amber-500/20 text-amber-500"
-                    : "bg-red-500/20 text-red-500"
-              }`}
-            >
-              {transaction.categorizationTier}
-            </span>
-          )}
         </div>
-        {rawDescription && (
-          <p className="truncate text-xs text-gray-500" title={rawDescription}>
-            Raw: {rawDescription}
-          </p>
-        )}
         <div className="flex items-center gap-2 text-sm text-gray-400 flex-wrap">
           {transaction.categoryName && (
             <span
-              className="inline-flex items-center gap-1"
-              style={{ color: transaction.categoryColor }}
+              className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5"
+              style={{
+                color: categoryAccent.color,
+                borderColor: categoryAccent.borderColor,
+                backgroundColor: categoryAccent.backgroundColor,
+              }}
             >
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: transaction.categoryColor }}
+                style={{ backgroundColor: categoryAccent.dotColor }}
               />
               {transaction.categoryName}
             </span>
@@ -99,7 +85,7 @@ export function TransactionRow({
           {transaction.importSourceName && (
             <>
               {transaction.categoryName && <span>·</span>}
-              <span className="text-gray-500">{transaction.importSourceName}</span>
+              <span className="text-tertiary">{transaction.importSourceName}</span>
             </>
           )}
           {transactionTags.length > 0 && (
@@ -121,14 +107,9 @@ export function TransactionRow({
       <div className="text-right">
         <MoneyDisplay
           amount={transaction.amount}
-          className={`font-semibold ${
-            isIncome ? "text-green-600" : "text-red-600"
-          }`}
+          className={`font-semibold ${isIncome ? "text-success" : "text-danger"}`}
           showSign
         />
-        <p className="text-xs text-gray-400">
-          {format(date, "h:mm a")}
-        </p>
       </div>
 
       {/* Actions */}
@@ -153,7 +134,7 @@ export function TransactionRow({
           )}
           {onDelete && (
             <DropdownMenuItem
-              className="text-red-600"
+              variant="destructive"
               onClick={() => onDelete(transaction.id)}
             >
               Delete

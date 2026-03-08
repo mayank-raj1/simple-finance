@@ -83,6 +83,10 @@
     color: #9E9E9E; /* gray-400 */
   }
 
+  .text-tertiary {
+    color: #858585;
+  }
+
   /* Inverse text - dark for light backgrounds */
   .text-inverse {
     color: #171717; /* gray-900 */
@@ -174,23 +178,23 @@
    ============================================ */
 
 @utility shadow-border-xs {
-  box-shadow: var(--shadow-xs), 0px 0px 0px 1px var(--color-alpha-white-50);
+  box-shadow: var(--shadow-xs), 0px 0px 0px 1px var(--color-alpha-white-100);
 }
 
 @utility shadow-border-sm {
-  box-shadow: var(--shadow-sm), 0px 0px 0px 1px var(--color-alpha-white-50);
+  box-shadow: var(--shadow-sm), 0px 0px 0px 1px var(--color-alpha-white-100);
 }
 
 @utility shadow-border-md {
-  box-shadow: var(--shadow-md), 0px 0px 0px 1px var(--color-alpha-white-50);
+  box-shadow: var(--shadow-md), 0px 0px 0px 1px var(--color-alpha-white-100);
 }
 
 @utility shadow-border-lg {
-  box-shadow: var(--shadow-lg), 0px 0px 0px 1px var(--color-alpha-white-50);
+  box-shadow: var(--shadow-lg), 0px 0px 0px 1px var(--color-alpha-white-100);
 }
 
 @utility shadow-border-xl {
-  box-shadow: var(--shadow-xl), 0px 0px 0px 1px var(--color-alpha-white-50);
+  box-shadow: var(--shadow-xl), 0px 0px 0px 1px var(--color-alpha-white-100);
 }
 
 /* ============================================
@@ -303,11 +307,19 @@
     background-color: #054F31; /* green-900 */
   }
 
+  .bg-success-soft {
+    background-color: rgba(5, 79, 49, 0.5);
+  }
+
   .bg-warning {
     background-color: #7A2E0E; /* yellow-900 */
   }
 
   .bg-danger {
     background-color: #7E0707; /* red-900 */
+  }
+
+  .bg-danger-soft {
+    background-color: rgba(126, 7, 7, 0.5);
   }
 }

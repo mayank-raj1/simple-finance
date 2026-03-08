@@ -24,6 +24,10 @@ export async function POST(request: NextRequest) {
       );
     }
     console.error("Chat title generation failed", error);
-    return NextResponse.json({ error: "Chat title generation failed." }, { status: 500 });
+    const details =
+      process.env.NODE_ENV === "development" && error instanceof Error
+        ? error.message
+        : undefined;
+    return NextResponse.json({ error: "Chat title generation failed.", details }, { status: 500 });
   }
 }

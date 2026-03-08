@@ -4,11 +4,10 @@
  * Reusable Import Button Component
  */
 
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Upload } from 'lucide-react';
-import { ImportDialog } from './ImportDialog';
+import Link from 'next/link';
 
 interface ImportButtonProps {
   importSourceId?: string; // Pre-select import source
@@ -19,44 +18,28 @@ interface ImportButtonProps {
 export function ImportButton({
   importSourceId,
   variant = 'button',
-  onComplete,
 }: ImportButtonProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  const handleComplete = () => {
-    setIsOpen(false);
-    onComplete?.();
-  };
+  const href = importSourceId
+    ? `/transactions/import?sourceId=${encodeURIComponent(importSourceId)}`
+    : '/transactions/import';
 
   if (variant === 'menuItem') {
     return (
-      <>
-        <DropdownMenuItem onClick={() => setIsOpen(true)}>
+      <DropdownMenuItem asChild>
+        <Link href={href}>
           <Upload className="mr-2 h-4 w-4" />
           Import Transactions
-        </DropdownMenuItem>
-        <ImportDialog
-          open={isOpen}
-          onOpenChange={setIsOpen}
-          importSourceId={importSourceId}
-          onComplete={handleComplete}
-        />
-      </>
+        </Link>
+      </DropdownMenuItem>
     );
   }
 
   return (
-    <>
-      <Button onClick={() => setIsOpen(true)} variant="outline">
+    <Button asChild variant="outline">
+      <Link href={href}>
         <Upload className="mr-2 h-4 w-4" />
         Import
-      </Button>
-      <ImportDialog
-        open={isOpen}
-        onOpenChange={setIsOpen}
-        importSourceId={importSourceId}
-        onComplete={handleComplete}
-      />
-    </>
+      </Link>
+    </Button>
   );
 }

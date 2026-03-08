@@ -1,6 +1,10 @@
 import "server-only";
 
-import { getGeminiModel } from "@/lib/services/aiConfig";
+import { z } from "zod";
+import {
+  generateModelText,
+  generateStructuredObject,
+} from "@/lib/services/aiConfig";
 import { addChatMessageServer } from "./chatServerService";
 import { getAllMonthlyIncomesServer } from "./incomeServerService";
 import { getTransactionsServer } from "./transactionServerService";
@@ -108,6 +112,10 @@ ${recentTransactionsList || "  No recent transactions"}
 `.trim();
 }
 
+const chatTitleSchema = z.object({
+  title: z.string().trim().min(1).max(50),
+});
+
 export async function sendChatMessageServer(
   userId: string,
   chatId: string,
@@ -116,13 +124,10 @@ export async function sendChatMessageServer(
   await addChatMessageServer(userId, chatId, "user", userMessage);
 
   const context = await buildFinancialContext(userId);
-  const result = await getGeminiModel().generateContent([
-    { text: getSystemPrompt() },
-    { text: context },
-    { text: `User question: ${userMessage}` },
-  ]);
-
-  const response = result.response.text();
+  const response = (await generateModelText({
+    system: getSystemPrompt(),
+    prompt: `${context}\n\nUser question: ${userMessage}`,
+  })).trim();
   await addChatMessageServer(userId, chatId, "assistant", response);
   return response;
 }
@@ -140,8 +145,10 @@ Examples:
 - "Income Overview"`;
 
   try {
-    const result = await getGeminiModel().generateContent(prompt);
-    const title = result.response.text().trim();
+    const { title } = await generateStructuredObject({
+      prompt,
+      schema: chatTitleSchema,
+    });
     const cleanTitle = title.replace(/^["']|["']$/g, "");
     if (cleanTitle.length > 50) return `${cleanTitle.slice(0, 47)}...`;
     return cleanTitle || "New Chat";

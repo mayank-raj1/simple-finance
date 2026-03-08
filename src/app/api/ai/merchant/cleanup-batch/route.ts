@@ -9,7 +9,10 @@ export async function POST(request: NextRequest) {
     const { userId } = await requireAuthenticatedUser(request);
     const body = cleanupBatchRequestSchema.parse(await request.json());
 
-    const result = await cleanupMerchantBatch(userId, body.items);
+    const result = await cleanupMerchantBatch(userId, body.items, {
+      includeCategorization: body.includeCategorization ?? false,
+      importSourceId: body.importSourceId,
+    });
     return NextResponse.json({ results: result });
   } catch (error) {
     if (error instanceof RequestAuthError) {
@@ -22,8 +25,12 @@ export async function POST(request: NextRequest) {
       );
     }
     console.error("Batch merchant cleanup failed", error);
+    const details =
+      process.env.NODE_ENV === "development" && error instanceof Error
+        ? error.message
+        : undefined;
     return NextResponse.json(
-      { error: "Batch merchant cleanup failed." },
+      { error: "Batch merchant cleanup failed.", details },
       { status: 500 }
     );
   }

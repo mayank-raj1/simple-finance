@@ -23,7 +23,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center py-12 text-center">
-      <Icon className="h-12 w-12 text-gray-500 mb-4" />
+      <Icon className="mb-4 h-12 w-12 text-tertiary" />
       <h3 className="text-lg font-semibold text-primary">{title}</h3>
       <p className="text-gray-400 max-w-sm mt-1">{description}</p>
       {action && (

@@ -7,6 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 import { Input } from "@/components/ui/input";
+import {
+  DARK_CARD_SURFACE,
+  getAccessibleAccentStyles,
+} from "@/lib/utils/colorContrast";
 
 interface CategoryItemProps {
   category: Category;
@@ -33,6 +37,7 @@ export function CategoryItem({
   onDrop,
   compact = false,
 }: CategoryItemProps) {
+  const accent = getAccessibleAccentStyles(category.color, DARK_CARD_SURFACE);
   const canDelete = !category.isDefault && onDelete;
   const handleBudgetCommit = async (draft: string, input?: HTMLInputElement) => {
     if (!onBudgetAmountCommit) return;
@@ -76,8 +81,12 @@ export function CategoryItem({
       )}
 
       <div
-        className="flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold"
-        style={{ backgroundColor: `${category.color}20`, color: category.color }}
+        className="flex h-8 w-8 items-center justify-center rounded-md border text-xs font-semibold"
+        style={{
+          backgroundColor: accent.backgroundColor,
+          borderColor: accent.borderColor,
+          color: accent.color,
+        }}
       >
         {category.icon.slice(0, 2).toUpperCase()}
       </div>
@@ -144,7 +153,7 @@ export function CategoryItem({
           size="icon"
           onClick={() => canDelete && onDelete(category.id)}
           disabled={!canDelete}
-          className={!canDelete ? "opacity-40" : "text-red-600 hover:text-red-700"}
+          className={!canDelete ? "opacity-40" : "text-danger hover:bg-red-950"}
         >
           <Trash2 className="h-4 w-4" />
         </Button>

@@ -36,7 +36,7 @@ export default function DashboardLayout({
   if (!user) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-surface">
-        <h1 className="text-2xl font-bold text-red-600">Access Denied</h1>
+        <h1 className="text-2xl font-bold text-danger">Access Denied</h1>
         <p>You are not logged in.</p>
         <Button onClick={() => router.push('/login')}>
           Go to Login

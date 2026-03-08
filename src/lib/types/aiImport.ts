@@ -38,12 +38,24 @@ export interface CategorizationResult {
   subcategory: string | null;
 }
 
+export const categorizationResultSchema = z.object({
+  rawDescription: z.string(),
+  rawPattern: z.string(),
+  cleanedMerchant: z.string(),
+  categoryId: z.string().nullable(),
+  confidence: z.number().min(0).max(1),
+  tier: confidenceTierSchema,
+  source: z.enum(["memory", "ai", "default"]),
+  subcategory: z.string().nullable(),
+});
+
 export interface CleanupBatchItem {
   id: string;
   rawDescription: string;
   overrideCleanedName?: string;
   categoryId?: string | null;
   applyToExistingTransactions?: boolean;
+  type?: "expense" | "income";
 }
 
 export const cleanupBatchItemSchema = z.object({
@@ -52,6 +64,7 @@ export const cleanupBatchItemSchema = z.object({
   overrideCleanedName: z.string().optional(),
   categoryId: z.string().nullable().optional(),
   applyToExistingTransactions: z.boolean().optional(),
+  type: z.enum(["expense", "income"]).optional(),
 });
 
 export const cleanupRequestSchema = z.object({
@@ -63,6 +76,8 @@ export const cleanupRequestSchema = z.object({
 
 export const cleanupBatchRequestSchema = z.object({
   items: z.array(cleanupBatchItemSchema),
+  includeCategorization: z.boolean().optional(),
+  importSourceId: z.string().nullable().optional(),
 });
 
 export interface CategorizeBatchItem {
@@ -71,3 +86,22 @@ export interface CategorizeBatchItem {
   cleanedMerchant?: string;
   type?: "expense" | "income";
 }
+
+export const categorizeBatchItemSchema = z.object({
+  id: z.string().min(1),
+  rawDescription: z.string(),
+  cleanedMerchant: z.string().optional(),
+  type: z.enum(["income", "expense"]).optional(),
+});
+
+export const categorizeRequestSchema = z.object({
+  rawDescription: z.string().min(1),
+  cleanedMerchant: z.string().min(1),
+  importSourceId: z.string().nullable().optional(),
+  type: z.enum(["income", "expense"]).optional(),
+});
+
+export const categorizeBatchRequestSchema = z.object({
+  importSourceId: z.string().nullable().optional(),
+  items: z.array(categorizeBatchItemSchema),
+});
