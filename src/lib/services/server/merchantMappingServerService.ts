@@ -162,6 +162,316 @@ export async function getMerchantMappingByPattern(
   return fuzzyMatch;
 }
 
+export interface MerchantMappingLookup {
+  mappings: MerchantMapping[];
+  byPattern: Map<string, MerchantMapping[]>;
+  byId: Map<string, MerchantMapping>;
+}
+
+export type MerchantMappingBatchMutation =
+  | {
+      type: "markUsed";
+      mappingId: string;
+    }
+  | {
+      type: "upsert";
+      input: MerchantMappingInput;
+    };
+
+export interface MerchantMappingBatchWritePlan {
+  updates: Array<{
+    mappingId: string;
+    incrementUseCount: number;
+    updateData?: Omit<MerchantMappingInput, "rawPattern"> & { rawPattern: string };
+  }>;
+  creates: Array<{
+    mappingId: string;
+    data: Omit<MerchantMappingInput, "rawPattern"> & {
+      rawPattern: string;
+      useCount: number;
+    };
+  }>;
+}
+
+export function createMerchantMappingLookup(
+  mappings: MerchantMapping[]
+): MerchantMappingLookup {
+  const byPattern = new Map<string, MerchantMapping[]>();
+  const byId = new Map<string, MerchantMapping>();
+
+  for (const mapping of mappings) {
+    const normalizedPattern = normalizeMerchantPattern(mapping.rawPattern);
+    const existing = byPattern.get(normalizedPattern) || [];
+    existing.push({ ...mapping, rawPattern: normalizedPattern });
+    byPattern.set(normalizedPattern, existing);
+    byId.set(mapping.id, { ...mapping, rawPattern: normalizedPattern });
+  }
+
+  return {
+    mappings: mappings.map((mapping) => ({
+      ...mapping,
+      rawPattern: normalizeMerchantPattern(mapping.rawPattern),
+    })),
+    byPattern,
+    byId,
+  };
+}
+
+export async function loadMerchantMappingLookup(
+  userId: string,
+  maxCount: number = Number.MAX_SAFE_INTEGER
+): Promise<MerchantMappingLookup> {
+  const mappings = await listMerchantMappings(userId, maxCount);
+  return createMerchantMappingLookup(mappings);
+}
+
+export function resolveMerchantMappingFromLookup(
+  lookup: MerchantMappingLookup,
+  rawPattern: string
+): MerchantMapping | null {
+  const normalizedPattern = normalizeMerchantPattern(rawPattern);
+  if (!normalizedPattern) return null;
+
+  const exact = pickBestMapping(lookup.byPattern.get(normalizedPattern) || []);
+  if (exact) {
+    return exact;
+  }
+
+  const fuzzyCandidates = lookup.mappings
+    .map((mapping) => ({
+      mapping,
+      score: fuzzyPatternScore(normalizedPattern, mapping.rawPattern),
+    }))
+    .filter((candidate) => candidate.score >= 0.65)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const sourceDiff = sourcePriority(b.mapping.source) - sourcePriority(a.mapping.source);
+      if (sourceDiff !== 0) return sourceDiff;
+      return (b.mapping.useCount || 0) - (a.mapping.useCount || 0);
+    });
+
+  return fuzzyCandidates[0]?.mapping || null;
+}
+
+export function buildMerchantMappingBatchWritePlan(
+  lookup: MerchantMappingLookup,
+  mutations: MerchantMappingBatchMutation[]
+): MerchantMappingBatchWritePlan {
+  const updates = new Map<
+    string,
+    {
+      mappingId: string;
+      incrementUseCount: number;
+      updateData?: Omit<MerchantMappingInput, "rawPattern"> & { rawPattern: string };
+    }
+  >();
+  const creates = new Map<
+    string,
+    {
+      mappingId: string;
+      data: Omit<MerchantMappingInput, "rawPattern"> & {
+        rawPattern: string;
+        useCount: number;
+      };
+    }
+  >();
+  const localLookup = createMerchantMappingLookup(lookup.mappings);
+
+  for (const mutation of mutations) {
+    if (mutation.type === "markUsed") {
+      const existingUpdate = updates.get(mutation.mappingId);
+      updates.set(mutation.mappingId, {
+        mappingId: mutation.mappingId,
+        incrementUseCount: (existingUpdate?.incrementUseCount || 0) + 1,
+        updateData: existingUpdate?.updateData,
+      });
+      continue;
+    }
+
+    const parsedInput = merchantMappingInputSchema.parse(mutation.input);
+    const normalizedPattern = normalizeMerchantPattern(parsedInput.rawPattern);
+    if (!normalizedPattern) {
+      throw new Error("Merchant pattern cannot be empty.");
+    }
+
+    const pendingCreate = creates.get(normalizedPattern);
+    if (pendingCreate) {
+      creates.set(normalizedPattern, {
+        mappingId: pendingCreate.mappingId,
+        data: {
+          ...pendingCreate.data,
+          rawPattern: normalizedPattern,
+          cleanedName: parsedInput.cleanedName,
+          category: parsedInput.category ?? null,
+          subcategory: parsedInput.subcategory ?? null,
+          confidence: normalizeConfidence(parsedInput.confidence),
+          source: parsedInput.source,
+          useCount: pendingCreate.data.useCount + 1,
+        },
+      });
+      continue;
+    }
+
+    const existing = pickBestMapping(localLookup.byPattern.get(normalizedPattern) || []);
+    if (existing && existing.source === "user_override" && parsedInput.source !== "user_override") {
+      const existingUpdate = updates.get(existing.id);
+      updates.set(existing.id, {
+        mappingId: existing.id,
+        incrementUseCount: (existingUpdate?.incrementUseCount || 0) + 1,
+        updateData: existingUpdate?.updateData,
+      });
+      continue;
+    }
+
+    if (existing) {
+      const existingUpdate = updates.get(existing.id);
+      updates.set(existing.id, {
+        mappingId: existing.id,
+        incrementUseCount: (existingUpdate?.incrementUseCount || 0) + 1,
+        updateData: {
+          rawPattern: normalizedPattern,
+          cleanedName: parsedInput.cleanedName,
+          category: parsedInput.category ?? null,
+          subcategory: parsedInput.subcategory ?? null,
+          confidence: normalizeConfidence(parsedInput.confidence),
+          source: parsedInput.source,
+        },
+      });
+
+      const nextMapping: MerchantMapping = {
+        ...existing,
+        rawPattern: normalizedPattern,
+        cleanedName: parsedInput.cleanedName,
+        category: parsedInput.category ?? null,
+        subcategory: parsedInput.subcategory ?? null,
+        confidence: normalizeConfidence(parsedInput.confidence),
+        source: parsedInput.source,
+        useCount: (existing.useCount || 0) + 1,
+      };
+      localLookup.byId.set(existing.id, nextMapping);
+      localLookup.byPattern.set(
+        normalizedPattern,
+        (localLookup.byPattern.get(normalizedPattern) || []).map((mapping) =>
+          mapping.id === existing.id ? nextMapping : mapping
+        )
+      );
+      localLookup.mappings = localLookup.mappings.map((mapping) =>
+        mapping.id === existing.id ? nextMapping : mapping
+      );
+      continue;
+    }
+
+    const nextMappingId = `pending-${normalizedPattern}-${creates.size}`;
+    const nextMapping: MerchantMapping = {
+      id: nextMappingId,
+      rawPattern: normalizedPattern,
+      cleanedName: parsedInput.cleanedName,
+      category: parsedInput.category ?? null,
+      subcategory: parsedInput.subcategory ?? null,
+      confidence: normalizeConfidence(parsedInput.confidence),
+      source: parsedInput.source,
+      useCount: 1,
+      lastUsed: {} as MerchantMapping["lastUsed"],
+      createdAt: {} as MerchantMapping["createdAt"],
+      updatedAt: {} as MerchantMapping["updatedAt"],
+    };
+    localLookup.mappings.push(nextMapping);
+    localLookup.byId.set(nextMappingId, nextMapping);
+    localLookup.byPattern.set(normalizedPattern, [
+      ...(localLookup.byPattern.get(normalizedPattern) || []),
+      nextMapping,
+    ]);
+    creates.set(normalizedPattern, {
+      mappingId: nextMappingId,
+      data: {
+        rawPattern: normalizedPattern,
+        cleanedName: parsedInput.cleanedName,
+        category: parsedInput.category ?? null,
+        subcategory: parsedInput.subcategory ?? null,
+        confidence: normalizeConfidence(parsedInput.confidence),
+        source: parsedInput.source,
+        useCount: 1,
+      },
+    });
+  }
+
+  return {
+    updates: Array.from(updates.values()),
+    creates: Array.from(creates.values()),
+  };
+}
+
+export async function commitMerchantMappingBatchMutations(
+  userId: string,
+  lookup: MerchantMappingLookup,
+  mutations: MerchantMappingBatchMutation[]
+): Promise<void> {
+  if (mutations.length === 0) {
+    return;
+  }
+
+  const plan = buildMerchantMappingBatchWritePlan(lookup, mutations);
+  if (plan.updates.length === 0 && plan.creates.length === 0) {
+    return;
+  }
+
+  const ref = getMappingsRef(userId);
+  const db = adminDb();
+  const operations = [
+    ...plan.updates.map((update) => ({ kind: "update" as const, value: update })),
+    ...plan.creates.map((create) => ({ kind: "create" as const, value: create })),
+  ];
+  const BATCH_SIZE = 400;
+
+  for (let i = 0; i < operations.length; i += BATCH_SIZE) {
+    const batch = db.batch();
+    const chunk = operations.slice(i, i + BATCH_SIZE);
+
+    for (const operation of chunk) {
+      if (operation.kind === "update") {
+        const updateRef = ref.doc(operation.value.mappingId);
+        const updateData: Record<string, unknown> = {
+          useCount: FieldValue.increment(operation.value.incrementUseCount),
+          lastUsed: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+
+        if (operation.value.updateData) {
+          updateData.rawPattern = operation.value.updateData.rawPattern;
+          updateData.cleanedName = operation.value.updateData.cleanedName;
+          updateData.category = operation.value.updateData.category ?? null;
+          updateData.subcategory = operation.value.updateData.subcategory ?? null;
+          updateData.confidence = operation.value.updateData.confidence;
+          updateData.source = operation.value.updateData.source;
+        }
+
+        batch.update(updateRef, updateData);
+        continue;
+      }
+
+      const createRef = operation.value.mappingId.startsWith("pending-")
+        ? ref.doc()
+        : ref.doc(operation.value.mappingId);
+      batch.set(createRef, {
+        rawPattern: operation.value.data.rawPattern,
+        cleanedName: operation.value.data.cleanedName,
+        category: operation.value.data.category ?? null,
+        subcategory: operation.value.data.subcategory ?? null,
+        confidence: operation.value.data.confidence,
+        source: operation.value.data.source,
+        useCount: operation.value.data.useCount,
+        lastUsed: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  }
+
+  clearUserLookupCache(userId);
+}
+
 export async function markMerchantMappingUsed(userId: string, mappingId: string): Promise<void> {
   await getMappingsRef(userId).doc(mappingId).update({
     useCount: FieldValue.increment(1),

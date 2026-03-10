@@ -63,6 +63,7 @@
    ============================================ */
 
 @layer utilities {
+
   /* Primary text - white for dark mode */
   .text-primary {
     color: #ffffff;
@@ -70,7 +71,8 @@
 
   /* Secondary text - visible gray for dark mode */
   .text-secondary {
-    color: #9E9E9E; /* gray-400 */
+    color: #9E9E9E;
+    /* gray-400 */
   }
 
   /* Foreground text - white for dark mode */
@@ -80,7 +82,8 @@
 
   /* Muted foreground - visible gray for dark mode */
   .text-muted-foreground {
-    color: #9E9E9E; /* gray-400 */
+    color: #9E9E9E;
+    /* gray-400 */
   }
 
   .text-tertiary {
@@ -89,18 +92,21 @@
 
   /* Inverse text - dark for light backgrounds */
   .text-inverse {
-    color: #171717; /* gray-900 */
+    color: #171717;
+    /* gray-900 */
   }
 
   /* Link text */
   .text-link {
-    color: #2E90FA; /* blue-500 */
+    color: #2E90FA;
+    /* blue-500 */
   }
 }
 
 /* Subdued text - keep as @utility for variant support (placeholder:, etc.) */
 @utility text-subdued {
-  color: #5C5C5C; /* gray-600 */
+  color: #5C5C5C;
+  /* gray-600 */
 }
 
 /* ============================================
@@ -109,15 +115,18 @@
 
 @layer utilities {
   .fg-gray {
-    color: #9E9E9E; /* gray-400 */
+    color: #9E9E9E;
+    /* gray-400 */
   }
 
   .fg-contrast {
-    color: #737373; /* gray-500 */
+    color: #737373;
+    /* gray-500 */
   }
 
   .fg-inverse {
-    color: #171717; /* gray-900 */
+    color: #171717;
+    /* gray-900 */
   }
 
   .fg-primary {
@@ -125,19 +134,23 @@
   }
 
   .fg-primary-variant {
-    color: #F7F7F7; /* gray-50 */
+    color: #F7F7F7;
+    /* gray-50 */
   }
 
   .fg-secondary {
-    color: #363636; /* gray-700 */
+    color: #363636;
+    /* gray-700 */
   }
 
   .fg-secondary-variant {
-    color: #5C5C5C; /* gray-600 */
+    color: #5C5C5C;
+    /* gray-600 */
   }
 
   .fg-subdued {
-    color: #737373; /* gray-500 */
+    color: #737373;
+    /* gray-500 */
   }
 }
 
@@ -282,7 +295,8 @@
   }
 
   .form-field__input::placeholder {
-    color: #5C5C5C; /* gray-600 - subdued */
+    color: #5C5C5C;
+    /* gray-600 - subdued */
   }
 }
 
@@ -292,19 +306,23 @@
 
 @layer utilities {
   .text-success {
-    color: #12B76A; /* green-500 */
+    color: #12B76A;
+    /* green-500 */
   }
 
   .text-warning {
-    color: #FDB022; /* yellow-400 */
+    color: #FDB022;
+    /* yellow-400 */
   }
 
   .text-danger {
-    color: #ED4E4E; /* red-400 */
+    color: #ED4E4E;
+    /* red-400 */
   }
 
   .bg-success {
-    background-color: #054F31; /* green-900 */
+    background-color: #054F31;
+    /* green-900 */
   }
 
   .bg-success-soft {
@@ -312,14 +330,56 @@
   }
 
   .bg-warning {
-    background-color: #7A2E0E; /* yellow-900 */
+    background-color: #7A2E0E;
+    /* yellow-900 */
   }
 
   .bg-danger {
-    background-color: #7E0707; /* red-900 */
+    background-color: #7E0707;
+    /* red-900 */
   }
 
   .bg-danger-soft {
     background-color: rgba(126, 7, 7, 0.5);
   }
+}
+
+/* ============================================
+   AERO GLASS DESIGN SYSTEM
+   Deep-space frosted-glass aesthetic
+   ============================================ */
+
+@utility glass-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(64px);
+  -webkit-backdrop-filter: blur(64px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  border-radius: 32px;
+}
+
+@utility glass-card-sm {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(64px);
+  -webkit-backdrop-filter: blur(64px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  border-radius: 20px;
+}
+
+@utility glass-hover {
+  transition: box-shadow 500ms ease-out, border-color 500ms ease-out;
+}
+
+@utility glass-tooltip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+@utility aero-bg {
+  background: linear-gradient(180deg, #050507 0%, #000000 100%);
 }

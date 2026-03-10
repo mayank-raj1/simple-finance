@@ -13,6 +13,7 @@ export interface MerchantCleanupResult {
   categoryId: string | null;
   subcategory: string | null;
   affectedTransactions?: number;
+  categorization?: CategorizationResult;
 }
 
 export const merchantCleanupResultSchema = z.object({
@@ -25,6 +26,7 @@ export const merchantCleanupResultSchema = z.object({
   categoryId: z.string().nullable(),
   subcategory: z.string().nullable(),
   affectedTransactions: z.number().int().nonnegative().optional(),
+  categorization: z.lazy(() => categorizationResultSchema).optional(),
 });
 
 export interface CategorizationResult {

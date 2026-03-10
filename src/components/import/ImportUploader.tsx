@@ -10,17 +10,21 @@ import { toast } from "sonner";
 interface ImportUploaderProps {
   onParse: (transactions: ParsedTransaction[]) => void | Promise<void>;
   onEmptyParse?: (message: string) => void;
+  onFileProcessingStart?: (fileName: string) => void;
+  onFileParsed?: (fileName: string, transactionCount: number) => void;
+  onFileProcessingError?: (message: string) => void;
   emptyParseMessage?: string | null;
   busy?: boolean;
-  busyMessage?: string;
 }
 
 export function ImportUploader({
   onParse,
   onEmptyParse,
+  onFileProcessingStart,
+  onFileParsed,
+  onFileProcessingError,
   emptyParseMessage,
   busy = false,
-  busyMessage = "Running AI scan. This can take a few seconds.",
 }: ImportUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -34,6 +38,7 @@ export function ImportUploader({
       return;
     }
 
+    onFileProcessingStart?.(file.name);
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
@@ -41,18 +46,23 @@ export function ImportUploader({
         const transactions = parseCSV(text);
 
         if (transactions.length === 0) {
-          onEmptyParse?.("No parseable transactions found in the uploaded file.");
+          const message = "No parseable transactions found in the uploaded file.";
+          onEmptyParse?.(message);
+          onFileProcessingError?.(message);
           toast.error("No valid transactions found in the file.");
           return;
         }
 
         setFileName(file.name);
         onEmptyParse?.("");
+        onFileParsed?.(file.name, transactions.length);
         toast.success(`Parsed ${transactions.length} transactions. Starting AI scan...`);
         await onParse(transactions);
       } catch (error) {
         console.error("Error parsing CSV:", error);
-        onEmptyParse?.("Failed to process file. Please verify the CSV format and try again.");
+        const message = "Failed to process file. Please verify the CSV format and try again.";
+        onEmptyParse?.(message);
+        onFileProcessingError?.(message);
         if (error instanceof Error && error.message) {
           toast.error(error.message);
         } else {
@@ -62,6 +72,7 @@ export function ImportUploader({
     };
 
     reader.onerror = () => {
+      onFileProcessingError?.("Failed to read file.");
       toast.error("Failed to read file.");
     };
 
@@ -181,8 +192,10 @@ export function ImportUploader({
             <div className="flex items-start gap-3">
               <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-primary" />
               <div>
-                <p className="text-sm font-medium text-primary">AI scan in progress</p>
-                <p className="mt-1 text-sm text-secondary">{busyMessage}</p>
+                <p className="text-sm font-medium text-primary">Current file is processing</p>
+                <p className="mt-1 text-sm text-secondary">
+                  Upload is locked until preparation finishes. Detailed progress is shown below.
+                </p>
               </div>
             </div>
           </div>

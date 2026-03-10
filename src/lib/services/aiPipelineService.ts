@@ -12,10 +12,15 @@ import {
 } from "../types/aiImport";
 import {
   applyMerchantOverrideToTransactions,
+  commitMerchantMappingBatchMutations,
   getMerchantMappingByPattern,
+  loadMerchantMappingLookup,
   listMerchantMappings,
   markMerchantMappingUsed,
+  MerchantMappingBatchMutation,
+  MerchantMappingLookup,
   normalizeMerchantPattern,
+  resolveMerchantMappingFromLookup,
   upsertMerchantMapping,
 } from "./server/merchantMappingServerService";
 import { getCategoriesServer } from "./server/categoryServerService";
@@ -54,6 +59,9 @@ const geminiBatchCategorizeResponseSchema = z.object({
     })
   ),
 });
+
+const AI_BATCH_CHUNK_SIZE = 50;
+const AI_BATCH_CONCURRENCY = 3;
 
 function clampConfidence(value: number | undefined, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -158,6 +166,88 @@ function buildCategoryContext(
       return `${category.id} | ${category.name} | type=${category.type} | weight=${weight.toFixed(3)} ${defaultLabel}`;
     })
     .join("\n");
+}
+
+function buildMerchantConsistencyContextFromLookup(
+  lookup: MerchantMappingLookup
+): string {
+  if (lookup.mappings.length === 0) return "No prior merchant mappings.";
+
+  return lookup.mappings
+    .slice(0, 25)
+    .map((mapping) => `${mapping.rawPattern} -> ${mapping.cleanedName}`)
+    .join("\n");
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) {
+    return [];
+  }
+
+  const safeConcurrency = Math.max(1, Math.min(concurrency, items.length));
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  await Promise.all(
+    Array.from({ length: safeConcurrency }, async () => {
+      while (true) {
+        const currentIndex = nextIndex;
+        nextIndex += 1;
+
+        if (currentIndex >= items.length) {
+          return;
+        }
+
+        results[currentIndex] = await worker(items[currentIndex], currentIndex);
+      }
+    })
+  );
+
+  return results;
+}
+
+interface CategorizeBatchContext {
+  categories: Category[];
+  sourceContext: ImportSource | null;
+  recentContext: string;
+  validCategoryIds: Set<string>;
+}
+
+async function loadCategorizeBatchContext(
+  userId: string,
+  type: "expense" | "income",
+  importSourceId?: string | null
+): Promise<CategorizeBatchContext> {
+  const [categories, sourceContext, recentContext] = await Promise.all([
+    getAvailableCategories(userId, type).catch((error) => {
+      console.warn("Failed to load categories for batch categorization", {
+        userId,
+        type,
+        error,
+      });
+      return [] as Category[];
+    }),
+    getSourceContext(userId, importSourceId).catch((error) => {
+      console.warn("Failed to load import source context for batch categorization", {
+        userId,
+        importSourceId,
+        error,
+      });
+      return null;
+    }),
+    getRecentCategorizationContext(userId, type),
+  ]);
+
+  return {
+    categories,
+    sourceContext,
+    recentContext,
+    validCategoryIds: new Set(categories.map((category) => category.id)),
+  };
 }
 
 export async function cleanupMerchant(
@@ -387,6 +477,8 @@ export async function cleanupMerchantBatch(
   }
 ): Promise<Record<string, MerchantCleanupResult>> {
   const results: Record<string, MerchantCleanupResult> = {};
+  const mappingLookup = await loadMerchantMappingLookup(userId);
+  const mappingMutations: MerchantMappingBatchMutation[] = [];
   const groupedByPattern = new Map<
     string,
     {
@@ -462,10 +554,10 @@ export async function cleanupMerchantBatch(
   }> = [];
 
   for (const group of groupedByPattern.values()) {
-    const mapping = await getMerchantMappingByPattern(userId, group.rawPattern);
+    const mapping = resolveMerchantMappingFromLookup(mappingLookup, group.rawPattern);
     if (mapping) {
       const confidence = clampConfidence(mapping.confidence, 0.9);
-      await markMerchantMappingUsed(userId, mapping.id);
+      mappingMutations.push({ type: "markUsed", mappingId: mapping.id });
       fanOutGroupResult(group, {
         rawDescription: group.representative.rawDescription,
         rawPattern: group.rawPattern,
@@ -482,20 +574,48 @@ export async function cleanupMerchantBatch(
   }
 
   const consistencyContext = process.env.GEMINI_API_KEY
-    ? await getMerchantConsistencyContext(userId)
+    ? buildMerchantConsistencyContextFromLookup(mappingLookup)
     : "No prior merchant mappings.";
 
-  for (let i = 0; i < unresolvedGroups.length; i += 50) {
-    const groupChunk = unresolvedGroups.slice(i, i + 50);
-    const chunkResults = await runCleanupBatchChunk(
-      userId,
-      groupChunk.map((group) => group.representative),
-      consistencyContext
-    );
+  const cleanupChunks: Array<
+    Array<{
+      rawPattern: string;
+      representative: CleanupBatchItem & { rawPattern: string };
+      items: CleanupBatchItem[];
+    }>
+  > = [];
+  for (let i = 0; i < unresolvedGroups.length; i += AI_BATCH_CHUNK_SIZE) {
+    cleanupChunks.push(unresolvedGroups.slice(i, i + AI_BATCH_CHUNK_SIZE));
+  }
 
+  const cleanupChunkResults = await mapWithConcurrency(
+    cleanupChunks,
+    AI_BATCH_CONCURRENCY,
+    async (groupChunk) => {
+      const chunkResults = await runCleanupBatchChunk(
+        groupChunk.map((group) => group.representative),
+        consistencyContext
+      );
+      return { groupChunk, chunkResults };
+    }
+  );
+
+  for (const { groupChunk, chunkResults } of cleanupChunkResults) {
     for (const group of groupChunk) {
       const representativeResult = chunkResults[group.representative.id];
       if (!representativeResult) continue;
+
+      mappingMutations.push({
+        type: "upsert",
+        input: {
+          rawPattern: group.rawPattern,
+          cleanedName: representativeResult.cleanedName,
+          category: representativeResult.categoryId ?? null,
+          subcategory: representativeResult.subcategory,
+          confidence: representativeResult.confidence,
+          source: representativeResult.source,
+        },
+      });
       fanOutGroupResult(group, representativeResult);
     }
   }
@@ -531,20 +651,25 @@ export async function cleanupMerchantBatch(
 
     if (pendingCategorization.length > 0) {
       try {
-        const categorizationResults = await categorizeMerchantBatch(
+        const categorizationResults = await categorizeMerchantBatchInternal(
           userId,
           pendingCategorization,
-          options.importSourceId
+          options.importSourceId,
+          {
+            mappingLookup,
+            mutations: mappingMutations,
+          }
         );
 
         for (const [id, categorization] of Object.entries(categorizationResults)) {
           const current = results[id];
-          if (!current || !categorization.categoryId) continue;
+          if (!current) continue;
 
           results[id] = {
             ...current,
-            categoryId: categorization.categoryId,
-            subcategory: categorization.subcategory,
+            categoryId: categorization.categoryId ?? current.categoryId,
+            subcategory: categorization.subcategory ?? current.subcategory,
+            categorization,
           };
         }
       } catch (error) {
@@ -561,11 +686,12 @@ export async function cleanupMerchantBatch(
     }
   }
 
+  await commitMerchantMappingBatchMutations(userId, mappingLookup, mappingMutations);
+
   return results;
 }
 
 async function runCleanupBatchChunk(
-  userId: string,
   chunk: Array<CleanupBatchItem & { rawPattern: string }>,
   consistencyContext: string
 ): Promise<Record<string, MerchantCleanupResult>> {
@@ -621,15 +747,6 @@ Rules:
     const confidence = ai?.confidence ?? 0.35;
     const source: MerchantCleanupResult["source"] = ai ? "ai" : "fallback";
 
-    await upsertMerchantMapping(userId, {
-      rawPattern: item.rawPattern,
-      cleanedName,
-      category: item.categoryId ?? null,
-      subcategory: null,
-      confidence,
-      source,
-    });
-
     results[item.id] = {
       rawDescription: item.rawDescription,
       rawPattern: item.rawPattern,
@@ -646,39 +763,15 @@ Rules:
 }
 
 async function runCategorizeBatchChunk(
-  userId: string,
   items: CategorizeBatchItem[],
   type: "expense" | "income",
-  importSourceId?: string | null
+  context: CategorizeBatchContext
 ): Promise<Record<string, CategorizationResult>> {
   const results: Record<string, CategorizationResult> = {};
-  const [categories, sourceContext, recentContext] = await Promise.all([
-    getAvailableCategories(userId, type).catch((error) => {
-      console.warn("Failed to load categories for batch categorization", {
-        userId,
-        type,
-        error,
-      });
-      return [] as Category[];
-    }),
-    getSourceContext(userId, importSourceId).catch((error) => {
-      console.warn("Failed to load import source context for batch categorization", {
-        userId,
-        importSourceId,
-        error,
-      });
-      return null;
-    }),
-    getRecentCategorizationContext(userId, type),
-  ]);
-  const validCategoryIds = new Set(categories.map((category) => category.id));
 
-  let aiById = new Map<
-    string,
-    { categoryId: string | null; confidence: number; subcategory: string | null }
-  >();
+  let aiById = new Map<string, { categoryId: string | null; confidence: number; subcategory: string | null }>();
 
-  if (process.env.GEMINI_API_KEY && categories.length > 0) {
+  if (process.env.GEMINI_API_KEY && context.categories.length > 0) {
     try {
       const prompt = `You classify financial transactions into one category.
 Return JSON only:
@@ -687,10 +780,10 @@ Return JSON only:
 Transaction type for all rows: ${type}
 
 Available categories (id | name | type | source weight):
-${buildCategoryContext(categories, sourceContext)}
+${buildCategoryContext(context.categories, context.sourceContext)}
 
 Recent categorization history (merchant -> category):
-${recentContext}
+${context.recentContext}
 
 Transactions:
 ${items
@@ -714,7 +807,9 @@ Rules:
           result.id,
           {
             categoryId:
-              result.categoryId && validCategoryIds.has(result.categoryId) ? result.categoryId : null,
+              result.categoryId && context.validCategoryIds.has(result.categoryId)
+                ? result.categoryId
+                : null,
             confidence: clampConfidence(result.confidence, result.categoryId ? 0.7 : 0.35),
             subcategory: result.subcategory ?? null,
           },
@@ -734,20 +829,15 @@ Rules:
     const subcategory = ai?.subcategory ?? null;
     let source: CategorizationResult["source"] = ai ? "ai" : "default";
 
-    if (!categoryId && sourceContext?.defaultCategory && validCategoryIds.has(sourceContext.defaultCategory)) {
-      categoryId = sourceContext.defaultCategory;
+    if (
+      !categoryId &&
+      context.sourceContext?.defaultCategory &&
+      context.validCategoryIds.has(context.sourceContext.defaultCategory)
+    ) {
+      categoryId = context.sourceContext.defaultCategory;
       confidence = Math.max(confidence, 0.35);
       source = "default";
     }
-
-    await upsertMerchantMapping(userId, {
-      rawPattern,
-      cleanedName: cleanedMerchant,
-      category: categoryId,
-      subcategory,
-      confidence,
-      source: source === "ai" ? "ai" : "fallback",
-    });
 
     results[item.id] = {
       rawDescription: item.rawDescription,
@@ -764,12 +854,18 @@ Rules:
   return results;
 }
 
-export async function categorizeMerchantBatch(
+async function categorizeMerchantBatchInternal(
   userId: string,
   items: CategorizeBatchItem[],
-  importSourceId?: string | null
+  importSourceId?: string | null,
+  options?: {
+    mappingLookup?: MerchantMappingLookup;
+    mutations?: MerchantMappingBatchMutation[];
+  }
 ): Promise<Record<string, CategorizationResult>> {
   const results: Record<string, CategorizationResult> = {};
+  const mappingLookup = options?.mappingLookup ?? (await loadMerchantMappingLookup(userId));
+  const mappingMutations = options?.mutations ?? [];
   const batchableByType: Record<"expense" | "income", CategorizeBatchItem[]> = {
     expense: [],
     income: [],
@@ -777,10 +873,10 @@ export async function categorizeMerchantBatch(
 
   for (const item of items) {
     const rawPattern = normalizeMerchantPattern(item.rawDescription || item.cleanedMerchant || "");
-    const mapping = await getMerchantMappingByPattern(userId, rawPattern);
+    const mapping = resolveMerchantMappingFromLookup(mappingLookup, rawPattern);
     if (mapping?.category) {
       const confidence = clampConfidence(mapping.confidence, 0.92);
-      await markMerchantMappingUsed(userId, mapping.id);
+      mappingMutations.push({ type: "markUsed", mappingId: mapping.id });
       results[item.id] = {
         rawDescription: item.rawDescription,
         rawPattern,
@@ -800,11 +896,51 @@ export async function categorizeMerchantBatch(
 
   for (const type of ["expense", "income"] as const) {
     const pending = batchableByType[type];
-    for (let i = 0; i < pending.length; i += 50) {
-      const chunk = pending.slice(i, i + 50);
-      Object.assign(results, await runCategorizeBatchChunk(userId, chunk, type, importSourceId));
+    if (pending.length === 0) {
+      continue;
+    }
+
+    const context = await loadCategorizeBatchContext(userId, type, importSourceId);
+    const chunks: CategorizeBatchItem[][] = [];
+    for (let i = 0; i < pending.length; i += AI_BATCH_CHUNK_SIZE) {
+      chunks.push(pending.slice(i, i + AI_BATCH_CHUNK_SIZE));
+    }
+
+    const chunkResults = await mapWithConcurrency(
+      chunks,
+      AI_BATCH_CONCURRENCY,
+      async (chunk) => runCategorizeBatchChunk(chunk, type, context)
+    );
+
+    for (const chunkResult of chunkResults) {
+      for (const [id, result] of Object.entries(chunkResult)) {
+        results[id] = result;
+        mappingMutations.push({
+          type: "upsert",
+          input: {
+            rawPattern: result.rawPattern,
+            cleanedName: result.cleanedMerchant,
+            category: result.categoryId,
+            subcategory: result.subcategory,
+            confidence: result.confidence,
+            source: result.source === "ai" ? "ai" : "fallback",
+          },
+        });
+      }
     }
   }
 
+  if (!options?.mutations) {
+    await commitMerchantMappingBatchMutations(userId, mappingLookup, mappingMutations);
+  }
+
   return results;
+}
+
+export async function categorizeMerchantBatch(
+  userId: string,
+  items: CategorizeBatchItem[],
+  importSourceId?: string | null
+): Promise<Record<string, CategorizationResult>> {
+  return categorizeMerchantBatchInternal(userId, items, importSourceId);
 }

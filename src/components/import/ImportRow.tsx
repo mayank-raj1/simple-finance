@@ -11,9 +11,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Trash2, Sparkles, Repeat } from "lucide-react";
-import { format } from "date-fns";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { format } from "date-fns";
+import { CircleHelp, Repeat, Sparkles, Trash2 } from "lucide-react";
+import {
+  getCategoryDecisionExplanation,
+  getImportDecisionSourceLabel,
+  getImportMerchantSourceLabel,
+  getMerchantDecisionExplanation,
+} from "@/lib/utils/importTransparency";
 
 interface ImportRowProps {
   transaction: ParsedTransaction;
@@ -33,6 +40,25 @@ function getTierBadge(tier: ParsedTransaction["categorizationTier"]) {
   return <Badge variant="destructive">Red</Badge>;
 }
 
+function getSourceBadgeClass(source: string): string {
+  switch (source) {
+    case "manual":
+      return "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-100";
+    case "rule":
+      return "border-emerald-400/30 bg-emerald-500/10 text-emerald-100";
+    case "memory":
+      return "border-sky-400/30 bg-sky-500/10 text-sky-100";
+    case "ai":
+      return "border-violet-400/30 bg-violet-500/10 text-violet-100";
+    case "default":
+      return "border-amber-400/30 bg-amber-500/10 text-amber-100";
+    case "none":
+      return "border-slate-400/30 bg-slate-500/10 text-slate-200";
+    default:
+      return "border-white/10 bg-white/5 text-slate-200";
+  }
+}
+
 export function ImportRow({
   transaction,
   categories,
@@ -43,6 +69,16 @@ export function ImportRow({
   const filteredCategories = categories.filter(
     (category) => category.classification === transaction.type && category.isActive
   );
+  const getCategoryName = (categoryId: string | null) =>
+    categories.find((category) => category.id === categoryId)?.name || null;
+  const merchantDecision = transaction.merchantDecision;
+  const categoryDecision = transaction.categoryDecision;
+  const merchantExplanation = getMerchantDecisionExplanation(transaction);
+  const categoryExplanation = getCategoryDecisionExplanation(transaction, getCategoryName);
+  const finalCategorySource = categoryDecision?.finalSource || "none";
+  const finalMerchantSource = merchantDecision?.finalSource || "fallback";
+  const finalConfidence =
+    categoryDecision?.finalConfidence ?? transaction.categorizationConfidence ?? 0;
 
   const displayAmount = Math.abs(transaction.amount) / 100;
 
@@ -125,18 +161,89 @@ export function ImportRow({
         </Badge>
       </td>
       <td className="py-3 px-4 align-top">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            {getTierBadge(transaction.categorizationTier)}
-            <span className="text-xs text-muted-foreground">
-              {(transaction.categorizationConfidence || 0).toFixed(2)}
-            </span>
+        <div className="space-y-3 min-w-[280px]">
+          <div className="flex flex-wrap items-center gap-2">
+            {getTierBadge(categoryDecision?.finalTier || transaction.categorizationTier)}
+            <Badge variant="outline" className={getSourceBadgeClass(finalCategorySource)}>
+              Category {getImportDecisionSourceLabel(finalCategorySource)}
+            </Badge>
+            <Badge variant="outline" className={getSourceBadgeClass(finalMerchantSource)}>
+              Merchant {getImportMerchantSourceLabel(finalMerchantSource)}
+            </Badge>
             {transaction.ruleApplied && (
               <span title="Rule override applied">
-                <Sparkles className="h-4 w-4 text-blue-500" />
+                <Sparkles className="h-4 w-4 text-emerald-400" />
               </span>
             )}
           </div>
+
+          <div className="space-y-1">
+            <p className="text-xs text-slate-200">{categoryExplanation}</p>
+            <p className="text-xs text-muted-foreground">{merchantExplanation}</p>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Confidence {finalConfidence.toFixed(2)}</span>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                  <CircleHelp className="mr-1 h-3.5 w-3.5" />
+                  Details
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-80 space-y-3">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                    Raw Description
+                  </p>
+                  <p className="mt-1 text-sm">{transaction.rawDescription || transaction.name}</p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                      Merchant
+                    </p>
+                    <p className="mt-1 text-sm">
+                      Suggested: {merchantDecision?.suggestedCleanedMerchant || transaction.name}
+                    </p>
+                    <p className="text-sm">
+                      Final: {merchantDecision?.finalCleanedMerchant || transaction.name}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {getImportMerchantSourceLabel(
+                        merchantDecision?.suggestedSource || "fallback"
+                      )} suggestion, {getImportMerchantSourceLabel(finalMerchantSource)} final
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                      Category
+                    </p>
+                    <p className="mt-1 text-sm">
+                      Suggested:{" "}
+                      {getCategoryName(categoryDecision?.suggestedCategoryId || null) || "None"}
+                    </p>
+                    <p className="text-sm">
+                      Final: {getCategoryName(categoryDecision?.finalCategoryId || null) || "None"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {getImportDecisionSourceLabel(
+                        categoryDecision?.suggestedSource || "none"
+                      )} suggestion, {getImportDecisionSourceLabel(finalCategorySource)} final
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg bg-slate-950/40 p-3 text-xs text-muted-foreground">
+                  <p>Suggested confidence: {(categoryDecision?.suggestedConfidence || 0).toFixed(2)}</p>
+                  <p>Final confidence: {(categoryDecision?.finalConfidence || 0).toFixed(2)}</p>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+
           <Select
             value={transaction.categoryId || "none"}
             onValueChange={(value) =>

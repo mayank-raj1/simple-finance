@@ -9,6 +9,7 @@ const USER_SUBCOLLECTIONS_TO_DELETE = [
   "importSources",
   "merchantMappings",
   "monthlyIncome",
+  "recurringTransactions",
   "rules",
   "tags",
   "transactions",

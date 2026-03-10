@@ -1,0 +1,199 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRecurringTransactions } from "@/lib/hooks/useRecurringTransactions";
+import { RecurringTransaction } from "@/lib/types/recurring";
+import { centsToDollars } from "@/lib/utils/money";
+import { Timestamp } from "firebase/firestore";
+
+interface CalendarDay {
+    day: number;
+    bills: Array<{
+        name: string;
+        amount: number; // dollars
+    }>;
+}
+
+export function RecurringCalendar() {
+    const { recurring, loading } = useRecurringTransactions({ activeOnly: true });
+    const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+    const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth(); // 0-indexed
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const monthName = now.toLocaleString("en-US", { month: "short" });
+    const yearStr = String(year);
+
+    // Get the first day of the month (0=Sun, 1=Mon, etc.)
+    const firstDayOfWeek = new Date(year, month, 1).getDay();
+    // Shift so Monday=0
+    const startOffset = (firstDayOfWeek + 6) % 7;
+
+    // Map recurring transactions to calendar days
+    const calendarDays: CalendarDay[] = useMemo(() => {
+        const days: CalendarDay[] = Array.from({ length: daysInMonth }, (_, i) => ({
+            day: i + 1,
+            bills: [],
+        }));
+
+        recurring.forEach((rt: RecurringTransaction) => {
+            if (rt.type !== "expense") return;
+
+            // Determine which day this bill falls on
+            let billDay: number | null = null;
+
+            if (rt.dayOfMonth) {
+                billDay = Math.min(rt.dayOfMonth, daysInMonth);
+            } else if (rt.nextOccurrenceDate) {
+                const nextDate =
+                    rt.nextOccurrenceDate instanceof Timestamp
+                        ? rt.nextOccurrenceDate.toDate()
+                        : new Date(rt.nextOccurrenceDate);
+                if (
+                    nextDate.getFullYear() === year &&
+                    nextDate.getMonth() === month
+                ) {
+                    billDay = nextDate.getDate();
+                }
+            }
+
+            if (billDay && billDay >= 1 && billDay <= daysInMonth) {
+                days[billDay - 1].bills.push({
+                    name: rt.name,
+                    amount: centsToDollars(rt.amount),
+                });
+            }
+        });
+
+        return days;
+    }, [recurring, daysInMonth, year, month]);
+
+    // Total expected this month
+    const totalExpected = calendarDays.reduce(
+        (sum, d) => sum + d.bills.reduce((s, b) => s + b.amount, 0),
+        0
+    );
+
+    // Hovered day data
+    const hoveredDayData = hoveredDay ? calendarDays[hoveredDay - 1] : null;
+
+    const dayLabels = ["M", "T", "W", "T", "F", "S", "S"];
+
+    if (loading) {
+        return (
+            <div className="glass-card p-6 min-h-[400px] flex items-center justify-center">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#bef264]" />
+            </div>
+        );
+    }
+
+    return (
+        <div className="glass-card p-6 glass-hover hover:shadow-[0_0_20px_rgba(255,255,255,0.1)] flex flex-col relative">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-5">
+                <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
+                    Upcoming Bills
+                </h3>
+                <span className="text-sm font-semibold text-white">
+                    {monthName.toUpperCase()} {yearStr}
+                </span>
+            </div>
+
+            {/* Day labels */}
+            <div className="grid grid-cols-7 gap-1 mb-1">
+                {dayLabels.map((label, i) => (
+                    <div
+                        key={i}
+                        className="text-center text-[10px] uppercase text-[#9ca3af] py-1"
+                    >
+                        {label}
+                    </div>
+                ))}
+            </div>
+
+            {/* Calendar grid */}
+            <div className="grid grid-cols-7 gap-1 flex-1">
+                {/* Empty cells for offset */}
+                {Array.from({ length: startOffset }).map((_, i) => (
+                    <div key={`empty-${i}`} />
+                ))}
+
+                {calendarDays.map((calDay) => {
+                    const hasBills = calDay.bills.length > 0;
+                    const isToday = calDay.day === now.getDate();
+
+                    return (
+                        <div
+                            key={calDay.day}
+                            className={`
+                relative flex items-center justify-center rounded-lg text-sm py-2 cursor-default
+                transition-all duration-500 ease-out
+                ${hasBills
+                                    ? "border border-[#bef264]/30 bg-[#bef264]/[0.06] text-white font-semibold"
+                                    : "border border-white/[0.04] text-[#9ca3af]/60"
+                                }
+                ${isToday ? "ring-1 ring-[#bef264]/50" : ""}
+              `}
+                            onMouseEnter={(e) => {
+                                if (hasBills) {
+                                    setHoveredDay(calDay.day);
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    const container = e.currentTarget.closest(".glass-card")?.getBoundingClientRect();
+                                    if (container) {
+                                        setMousePos({
+                                            x: rect.left + rect.width / 2 - container.left,
+                                            y: rect.top - container.top,
+                                        });
+                                    }
+                                }
+                            }}
+                            onMouseLeave={() => setHoveredDay(null)}
+                        >
+                            {calDay.day}
+                            {hasBills && (
+                                <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#bef264]" />
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Total expected */}
+            <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
+                <span className="text-[10px] uppercase tracking-[0.15em] text-[#9ca3af]">
+                    Total Expected
+                </span>
+                <span className="text-xl font-bold text-white tabular-nums">
+                    ${totalExpected.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                    })}
+                </span>
+            </div>
+
+            {/* Hover tooltip */}
+            {hoveredDay && hoveredDayData && hoveredDayData.bills.length > 0 && (
+                <div
+                    className="glass-tooltip absolute px-4 py-3 text-sm z-50 pointer-events-none min-w-[140px]"
+                    style={{
+                        left: Math.max(16, Math.min(mousePos.x - 70, 200)),
+                        top: mousePos.y - 8,
+                        transform: "translateY(-100%)",
+                    }}
+                >
+                    {hoveredDayData.bills.map((bill, i) => (
+                        <div key={i} className="flex items-center justify-between gap-4 mb-1 last:mb-0">
+                            <span className="text-[#9ca3af] text-xs truncate">{bill.name}</span>
+                            <span className="text-white font-semibold text-xs tabular-nums">
+                                ${bill.amount.toFixed(2)}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}

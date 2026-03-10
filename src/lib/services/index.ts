@@ -5,3 +5,4 @@ export * from "./importSourceService";
 export * from "./budgetCalculationService";
 export * from "./merchantMappingService";
 export * from "./aiImportClientService";
+export * from "./recurringTransactionService";

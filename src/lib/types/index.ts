@@ -6,3 +6,4 @@ export * from "./rule";
 export * from "./income";
 export * from "./merchantMapping";
 export * from "./budget";
+export * from "./recurring";

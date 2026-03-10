@@ -33,12 +33,12 @@ function formatDateHeader(dateStr: string) {
   const date = parseISO(dateStr);
 
   if (isToday(date)) {
-    return "Today";
+    return "TODAY";
   }
   if (isYesterday(date)) {
-    return "Yesterday";
+    return "YESTERDAY";
   }
-  return format(date, "EEEE, MMMM d, yyyy");
+  return format(date, "EEEE, MMMM d, yyyy").toUpperCase();
 }
 
 export function TransactionList({
@@ -52,7 +52,7 @@ export function TransactionList({
     <div className="space-y-6">
       {grouped.map(([date, txs]) => (
         <div key={date}>
-          <h3 className="text-sm font-medium text-gray-400 mb-3">
+          <h3 className="text-xs font-medium text-gray-400 tracking-wider mb-3">
             {formatDateHeader(date)}
           </h3>
           <div className="space-y-2">

@@ -1,30 +1,58 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, ArrowLeftRight, Search, Tags } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Plus, Search, Filter, ArrowLeftRight, Upload } from "lucide-react";
 import Link from "next/link";
 import { useTransactions, useMonthlyTotals } from "@/lib/hooks/useTransactions";
+import { useSpendingByCategory } from "@/lib/hooks/useSpendingByCategory";
+import { useCategories } from "@/lib/hooks/useCategories";
 import { TransactionList } from "@/components/transactions/TransactionList";
+import { SummarySparklineCards } from "@/components/transactions/SummarySparklineCards";
+import { CategoryPercentageBar } from "@/components/transactions/CategoryPercentageBar";
+import { MonthNavigator } from "@/components/shared/MonthNavigator";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { PageHeader } from "@/components/shared/PageHeader";
-import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
-import { toast } from "sonner";
-import { ImportButton } from "@/components/import/ImportButton";
 import { TransactionCategoryManagerSheet } from "@/components/transactions/TransactionCategoryManagerSheet";
+import { TransactionFilters } from "@/lib/types/transaction";
+import { toast } from "sonner";
 
 export default function TransactionsPage() {
+  const now = new Date();
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [search, setSearch] = useState("");
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
-  const { transactions, loading, removeTransaction, refetch } = useTransactions();
-  const now = new Date();
-  const { totals } = useMonthlyTotals(now.getFullYear(), now.getMonth() + 1);
+
+  // Filter state
+  const [filterCategories, setFilterCategories] = useState<string[]>([]);
+  const [filterType, setFilterType] = useState<"income" | "expense" | null>(null);
+
+  // Build date range for the selected month
+  const filters: TransactionFilters = useMemo(() => {
+    const startDate = new Date(selectedYear, selectedMonth - 1, 1);
+    const endDate = new Date(selectedYear, selectedMonth, 0, 23, 59, 59);
+    return {
+      startDate,
+      endDate,
+      ...(filterType ? { type: filterType } : {}),
+      ...(filterCategories.length === 1 ? { categoryId: filterCategories[0] } : {}),
+    };
+  }, [selectedYear, selectedMonth, filterType, filterCategories]);
+
+  const { transactions, loading, removeTransaction, refetch } = useTransactions(filters);
+  const { totals, loading: totalsLoading } = useMonthlyTotals(selectedYear, selectedMonth);
+  const { categories: spendingCategories, loading: spendingLoading } = useSpendingByCategory(selectedYear, selectedMonth);
+  const { categories: allCategories } = useCategories();
 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this transaction?")) return;
-
     try {
       await removeTransaction(id);
       toast.success("Transaction deleted");
@@ -33,124 +61,237 @@ export default function TransactionsPage() {
     }
   };
 
-  // Filter transactions by search
-  const filteredTransactions = transactions.filter((tx) =>
-    tx.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const handleMonthChange = (year: number, month: number) => {
+    setSelectedYear(year);
+    setSelectedMonth(month);
+  };
 
-  if (loading) {
+  // Filter transactions by search + category filter (for multi-category)
+  const filteredTransactions = useMemo(() => {
+    let txs = transactions;
+
+    if (search) {
+      txs = txs.filter((tx) =>
+        tx.name.toLowerCase().includes(search.toLowerCase())
+      );
+    }
+
+    // Client-side multi-category filter (Firestore only supports single value in `where`)
+    if (filterCategories.length > 1) {
+      txs = txs.filter(
+        (tx) => tx.categoryId && filterCategories.includes(tx.categoryId)
+      );
+    }
+
+    return txs;
+  }, [transactions, search, filterCategories]);
+
+  const toggleCategoryFilter = (categoryId: string) => {
+    setFilterCategories((prev) =>
+      prev.includes(categoryId)
+        ? prev.filter((id) => id !== categoryId)
+        : [...prev, categoryId]
+    );
+  };
+
+  const activeFilterCount =
+    (filterType ? 1 : 0) + (filterCategories.length > 0 ? 1 : 0);
+
+  if (loading && totalsLoading) {
     return (
-      <div className="space-y-6">
-        <PageHeader
-          title="Transactions"
-          description="View and manage your transactions"
-        />
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <div className="space-y-8">
+        {/* Loading skeleton */}
+        <div className="flex items-center justify-between">
+          <div className="h-8 w-40 animate-pulse rounded bg-gray-800" />
+          <div className="flex gap-2">
+            <div className="h-9 w-24 animate-pulse rounded bg-gray-800" />
+            <div className="h-9 w-36 animate-pulse rounded bg-gray-800" />
+          </div>
         </div>
+        <div className="grid grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2">
+              <div className="h-3 w-16 animate-pulse rounded bg-gray-800" />
+              <div className="h-8 w-32 animate-pulse rounded bg-gray-800" />
+            </div>
+          ))}
+        </div>
+        <div className="h-8 w-full animate-pulse rounded-full bg-gray-800" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Transactions"
-        description="View and manage your transactions"
-        actions={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setCategoryManagerOpen(true)}>
-              <Tags className="mr-2 h-4 w-4" />
-              Manage Categories
-            </Button>
-            <ImportButton onComplete={refetch} />
-            <Button asChild>
-              <Link href="/transactions/new">
-                <Plus className="mr-2 h-4 w-4" />
-                Add Transaction
-              </Link>
-            </Button>
-          </div>
-        }
+    <div className="space-y-8">
+      {/* Top bar: Month Navigator + Actions */}
+      <div className="flex items-center justify-between">
+        <MonthNavigator
+          year={selectedYear}
+          month={selectedMonth}
+          onMonthChange={handleMonthChange}
+        />
+        <div className="flex gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/transactions/import">
+              <Upload className="mr-2 h-4 w-4" />
+              Import
+            </Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/transactions/new">
+              <Plus className="mr-2 h-4 w-4" />
+              Add Transaction
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary Sparkline Cards */}
+      <SummarySparklineCards
+        income={totals.income}
+        expenses={totals.expenses}
+        net={totals.net}
+        loading={totalsLoading}
       />
 
-      {/* Monthly Summary */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Income This Month
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <MoneyDisplay
-              amount={totals.income}
-              className="text-2xl font-bold text-success"
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Expenses This Month
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <MoneyDisplay
-              amount={totals.expenses}
-              className="text-2xl font-bold text-danger"
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Net This Month
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <MoneyDisplay
-              amount={totals.net}
-              className="text-2xl font-bold"
-              colorCode
-            />
-          </CardContent>
-        </Card>
-      </div>
+      {/* Category Percentage Bar */}
+      <CategoryPercentageBar
+        categories={spendingCategories}
+        loading={spendingLoading}
+      />
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search transactions..."
-          className="pl-10"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      {/* Recent Transactions Section */}
+      <div>
+        {/* Section header — outside the card */}
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-primary">
+            Recent Transactions
+          </h2>
+          <div className="flex items-center gap-2">
+            {/* Filter popover */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-9 w-9 relative"
+                >
+                  <Filter className="h-4 w-4" />
+                  {activeFilterCount > 0 && (
+                    <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-blue-500 text-[10px] font-medium text-white flex items-center justify-center">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-4 space-y-4">
+                {/* Type filter */}
+                <div>
+                  <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
+                    Type
+                  </p>
+                  <div className="flex gap-2">
+                    {(["income", "expense"] as const).map((type) => (
+                      <button
+                        key={type}
+                        onClick={() =>
+                          setFilterType((prev) => (prev === type ? null : type))
+                        }
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${filterType === type
+                            ? "bg-container shadow-border-xs text-primary"
+                            : "text-gray-400 hover:text-primary hover:bg-container-inset"
+                          }`}
+                      >
+                        {type === "income" ? "Income" : "Expense"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-      {/* Transactions */}
-      {transactions.length === 0 ? (
-        <Card>
-          <CardContent className="pt-6">
-            <EmptyState
-              icon={ArrowLeftRight}
-              title="No transactions yet"
-              description="Add your first transaction to start tracking your spending"
-              action={{ label: "Add Transaction", href: "/transactions/new" }}
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="pt-6">
-            <TransactionList
-              transactions={filteredTransactions}
-              onDelete={handleDelete}
-            />
-          </CardContent>
-        </Card>
-      )}
+                {/* Category filter */}
+                <div>
+                  <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
+                    Categories
+                  </p>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {allCategories
+                      .filter((c) => c.isActive)
+                      .slice(0, 15)
+                      .map((cat) => (
+                        <label
+                          key={cat.id}
+                          className="flex items-center gap-2 text-sm cursor-pointer hover:bg-container-inset rounded px-1 py-0.5 transition-colors"
+                        >
+                          <Checkbox
+                            checked={filterCategories.includes(cat.id)}
+                            onCheckedChange={() => toggleCategoryFilter(cat.id)}
+                          />
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: cat.color }}
+                          />
+                          <span className="text-primary truncate">
+                            {cat.name}
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                </div>
+
+                {/* Clear filters */}
+                {activeFilterCount > 0 && (
+                  <button
+                    onClick={() => {
+                      setFilterType(null);
+                      setFilterCategories([]);
+                    }}
+                    className="w-full text-xs text-gray-400 hover:text-primary text-center py-1 transition-colors"
+                  >
+                    Clear all filters
+                  </button>
+                )}
+              </PopoverContent>
+            </Popover>
+
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+              <Input
+                placeholder="Search..."
+                className="pl-9 h-9 w-44 text-sm bg-transparent"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Transaction list — inside a card */}
+        <div className="bg-container rounded-xl shadow-border-xs">
+          <div className="p-6">
+            {transactions.length === 0 ? (
+              <EmptyState
+                icon={ArrowLeftRight}
+                title="No transactions yet"
+                description="Add your first transaction to start tracking your spending"
+                action={{
+                  label: "Add Transaction",
+                  href: "/transactions/new",
+                }}
+              />
+            ) : filteredTransactions.length === 0 ? (
+              <p className="text-center text-gray-400 py-8">
+                No transactions match your search
+              </p>
+            ) : (
+              <TransactionList
+                transactions={filteredTransactions}
+                onDelete={handleDelete}
+              />
+            )}
+          </div>
+        </div>
+      </div>
 
       <TransactionCategoryManagerSheet
         open={categoryManagerOpen}
