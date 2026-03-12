@@ -60,8 +60,18 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project.firebasestorage.app
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 
-# Gemini AI Configuration
-NEXT_PUBLIC_GEMINI_API_KEY=your_gemini_api_key
+# Gemini AI Configuration (server-only, Gemini JS SDK)
+GEMINI_API_KEY=your_gemini_api_key
+# Optional model override (default is gemini-1.5-flash)
+# GEMINI_MODEL=gemini-1.5-flash
+
+# Firebase Admin SDK credentials for authenticated AI routes
+FIREBASE_ADMIN_PROJECT_ID=your_project_id
+FIREBASE_ADMIN_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your_project_id.iam.gserviceaccount.com
+# Keep literal \\n escapes in env files; the app converts them at runtime
+FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n"
+# Optional alternative: full service-account JSON (raw JSON string or base64 JSON)
+# FIREBASE_ADMIN_CREDENTIALS_JSON=
 ```
 
 ### 4. Firebase Console Setup
@@ -83,7 +93,6 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 ## 📂 Documentation
 
 For deeper dives into specific features, check out:
-- [Gemini AI Service Guide](./GEMINI_SERVICE_README.md)
 - [Transfer Matching & Net Worth Implementation](./IMPLEMENTATION_SUMMARY.md)
 - [Feature Quick Start Guide](./QUICK_START_GUIDE.md)
 - [File Architecture Breakdown](./FEATURE_FILE_STRUCTURE.md)
@@ -91,7 +100,7 @@ For deeper dives into specific features, check out:
 ---
 
 ## 🔒 Security
-The project is built with security in mind. Ensure your Firestore rules are configured to only allow users to access their own data under the `/users/{userId}` path.
+The project is built with security in mind. Ensure your Firestore rules are configured to only allow users to access their own data under the `/users/{userId}` path. AI routes also require an authenticated Firebase session and verify the user's ID token on the server before accessing Gemini or Firestore.
 
 ## 📄 License
 This project is for educational purposes and internal use.

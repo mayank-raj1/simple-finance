@@ -10,23 +10,89 @@ import { useMerchantCleanup } from "@/lib/hooks/useMerchantCleanup";
 import { ParsedTransaction } from "@/lib/types/import";
 import { ImportUploader } from "@/components/import/ImportUploader";
 import { ImportPreview } from "@/components/import/ImportPreview";
+import {
+  ImportPreparationProgress,
+  ImportPreparationStage,
+  ImportPreparationStageKey,
+} from "@/components/import/ImportPreparationProgress";
 import { ImportSourceSelector } from "@/components/import/ImportSourceSelector";
 import { createBulkTransactions } from "@/lib/services/transactionService";
 import {
   applyImportSourceLearning,
   touchImportSourceLastUsed,
 } from "@/lib/services/importSourceService";
-import { applyRules } from "@/lib/utils/ruleEngine";
-import { categorizeMerchantBatchRequest } from "@/lib/services/aiImportClientService";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
+import {
+  applyManualImportTransactionUpdate,
+  applyMerchantCleanupResults,
+  applyMerchantOverrideToMatchingTransactions,
+  applyRuleOverrides,
+  collectManualMappingOverrides,
+} from "@/lib/utils/importTransparency";
 
 type Step = "source" | "upload" | "preview" | "complete";
 
-function normalizeRaw(value: string): string {
-  return value.trim().toLowerCase();
+function createPreparationStages(): ImportPreparationStage[] {
+  return [
+    {
+      key: "parsing",
+      label: "Parse File",
+      description: "Read the uploaded file and extract transaction rows.",
+      status: "pending",
+    },
+    {
+      key: "merchantCleanup",
+      label: "Normalize Merchants",
+      description: "Match known merchants and clean raw bank descriptions.",
+      status: "pending",
+    },
+    {
+      key: "categorySuggestion",
+      label: "Suggest Categories",
+      description: "Fill missing categories using memory, source defaults, and AI.",
+      status: "pending",
+    },
+    {
+      key: "reviewPreparation",
+      label: "Prepare Review",
+      description: "Apply rules and sort the rows for review.",
+      status: "pending",
+    },
+  ];
+}
+
+function updatePreparationStage(
+  stages: ImportPreparationStage[],
+  key: ImportPreparationStageKey,
+  updates: Partial<ImportPreparationStage>
+): ImportPreparationStage[] {
+  return stages.map((stage) => (stage.key === key ? { ...stage, ...updates } : stage));
+}
+
+function formatCount(label: string, value: number): string {
+  return `${value} ${label}`;
+}
+
+const IMPORT_OVERRIDE_SYNC_BATCH_SIZE = 50;
+
+function getPreparationStageLabel(stage: ImportPreparationStageKey): string {
+  switch (stage) {
+    case "parsing":
+      return "Parse File";
+    case "merchantCleanup":
+      return "Normalize Merchants";
+    case "categorySuggestion":
+      return "Suggest Categories";
+    case "reviewPreparation":
+      return "Prepare Review";
+    default: {
+      const exhaustive: never = stage;
+      return exhaustive;
+    }
+  }
 }
 
 export default function ImportPage() {
@@ -40,16 +106,29 @@ export default function ImportPage() {
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
   const [selectedSourceName, setSelectedSourceName] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<ParsedTransaction[]>([]);
+  const [parsedTransactions, setParsedTransactions] = useState<ParsedTransaction[]>([]);
   const [loading, setLoading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
   const [emptyParseMessage, setEmptyParseMessage] = useState<string | null>(null);
+  const [preparationStages, setPreparationStages] = useState<ImportPreparationStage[]>(
+    createPreparationStages()
+  );
+  const [preparationError, setPreparationError] = useState<string | null>(null);
 
-  const combinedLoading = loading || cleanupLoading;
+  const combinedLoading = loading || cleanupLoading || preparing;
+  const showPreparationProgress =
+    parsedTransactions.length > 0 ||
+    preparationError !== null ||
+    preparationStages.some((stage) => stage.status !== "pending");
 
   const handleSourceSelect = (sourceId: string | null, sourceName?: string) => {
     setSelectedSourceId(sourceId);
     setSelectedSourceName(sourceName || null);
     setEmptyParseMessage(null);
+    setPreparationStages(createPreparationStages());
+    setPreparationError(null);
+    setParsedTransactions([]);
     setStep("upload");
   };
 
@@ -59,164 +138,168 @@ export default function ImportPage() {
       return;
     }
 
-    try {
-      setLoading(true);
-      setEmptyParseMessage(null);
+    let activeStage: ImportPreparationStageKey = "merchantCleanup";
 
+    try {
+      setPreparing(true);
+      setEmptyParseMessage(null);
+      setPreparationError(null);
+      setParsedTransactions(parsedTransactions);
+      setPreparationStages(() =>
+        updatePreparationStage(
+          updatePreparationStage(createPreparationStages(), "parsing", {
+            status: "complete",
+            summary: `Parsed ${parsedTransactions.length} transaction${
+              parsedTransactions.length !== 1 ? "s" : ""
+            } from the uploaded file.`,
+          }),
+          "merchantCleanup",
+          {
+            status: "active",
+            summary: `Preparing merchants and category suggestions for ${parsedTransactions.length} transaction${
+              parsedTransactions.length !== 1 ? "s" : ""
+            } on the server.`,
+          }
+        )
+      );
+
+      activeStage = "merchantCleanup";
       const cleanupResults = await cleanupBatch(
         user.uid,
         parsedTransactions.map((transaction) => ({
           id: transaction.id,
           rawDescription: transaction.rawDescription || transaction.name,
-        }))
-      );
-
-      const merchantCleaned: ParsedTransaction[] = parsedTransactions.map((transaction) => {
-        const cleanup = cleanupResults[transaction.id];
-        const cleanedMerchant = cleanup?.cleanedName || transaction.name;
-        return {
-          ...transaction,
-          rawDescription: transaction.rawDescription || transaction.name,
-          cleanedMerchant,
-          name: cleanedMerchant,
-          categoryId: transaction.categoryId || cleanup?.categoryId || undefined,
-          categorizationConfidence: cleanup?.confidence || 0.3,
-          categorizationTier: cleanup?.tier || "red",
-          categorizationSource: cleanup?.source || "fallback",
-        };
-      });
-
-      const categorizationResults = await categorizeMerchantBatchRequest(
-        user.uid,
-        merchantCleaned.map((transaction) => ({
-          id: transaction.id,
-          rawDescription: transaction.rawDescription || transaction.name,
-          cleanedMerchant: transaction.cleanedMerchant || transaction.name,
           type: transaction.type,
         })),
-        selectedSourceId
+        {
+          includeCategorization: true,
+          importSourceId: selectedSourceId,
+        }
       );
 
-      const withAiCategories: ParsedTransaction[] = merchantCleaned.map((transaction) => {
-        const categorization = categorizationResults[transaction.id];
-        return {
-          ...transaction,
-          aiSuggestedCategoryId: categorization?.categoryId || transaction.categoryId,
-          categoryId: categorization?.categoryId || transaction.categoryId,
-          categorizationConfidence:
-            categorization?.confidence ?? transaction.categorizationConfidence,
-          categorizationTier: categorization?.tier || transaction.categorizationTier,
-          categorizationSource: categorization?.source || transaction.categorizationSource,
-        };
-      });
-
-      const withRules: ParsedTransaction[] = withAiCategories.map((transaction) => {
-        const ruleResults = applyRules(
+      const withPrepared = applyMerchantCleanupResults(parsedTransactions, cleanupResults);
+      const cleanupSummary = withPrepared.reduce(
+        (acc, transaction) => {
+          const source = transaction.merchantDecision?.suggestedSource || "fallback";
+          acc[source] = (acc[source] || 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>
+      );
+      const categorySummary = withPrepared.reduce(
+        (acc, transaction) => {
+          const source = transaction.categoryDecision?.finalSource || "none";
+          acc[source] = (acc[source] || 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>
+      );
+      setPreparationStages((prev) =>
+        updatePreparationStage(
+          updatePreparationStage(prev, "merchantCleanup", {
+            status: "complete",
+            summary: [
+              formatCount("from memory", cleanupSummary.memory || 0),
+              formatCount("AI-normalized", cleanupSummary.ai || 0),
+              formatCount("fallback cleanup", cleanupSummary.fallback || 0),
+            ].join(" . "),
+          }),
+          "categorySuggestion",
           {
-            name: transaction.name,
-            cleanedMerchant: transaction.cleanedMerchant,
-            amount: Math.abs(transaction.amount),
-            importSource: selectedSourceName || selectedSourceId || undefined,
-            accountId: selectedSourceId || undefined,
-          },
-          rules
-        );
+            status: "complete",
+            summary: [
+              formatCount("memory matches", categorySummary.memory || 0),
+              formatCount("AI suggestions", categorySummary.ai || 0),
+              formatCount("source defaults", categorySummary.default || 0),
+              formatCount("still uncategorized", categorySummary.none || 0),
+            ].join(" . "),
+          }
+        )
+      );
 
-        const ruleCategory = ruleResults.categoryId;
-        const ruleApplied = Boolean(ruleCategory && ruleCategory !== transaction.categoryId);
+      setPreparationStages((prev) =>
+        updatePreparationStage(prev, "reviewPreparation", {
+          status: "active",
+          summary: "Applying import rules and sorting rows by attention needed.",
+        })
+      );
 
-        return {
-          ...transaction,
-          categoryId: ruleCategory || transaction.categoryId,
-          ruleApplied,
-          categorizationSource: ruleApplied
-            ? "rule"
-            : transaction.categorizationSource || "default",
-        };
+      activeStage = "reviewPreparation";
+      const withRules = applyRuleOverrides(withPrepared, rules, {
+        importSourceId: selectedSourceId,
+        importSourceName: selectedSourceName,
       });
 
       setTransactions(withRules);
       setStep("preview");
-
-      const greenCount = withRules.filter((t) => t.categorizationTier === "green").length;
-      const yellowCount = withRules.filter((t) => t.categorizationTier === "yellow").length;
-      const redCount = withRules.filter((t) => t.categorizationTier === "red").length;
+      const greenCount = withRules.filter(
+        (transaction) => transaction.categoryDecision?.finalTier === "green"
+      ).length;
+      const yellowCount = withRules.filter(
+        (transaction) => transaction.categoryDecision?.finalTier === "yellow"
+      ).length;
+      const redCount = withRules.filter(
+        (transaction) => transaction.categoryDecision?.finalTier === "red"
+      ).length;
+      const ruleCount = withRules.filter((transaction) => transaction.ruleApplied).length;
+      setPreparationStages((prev) =>
+        updatePreparationStage(prev, "reviewPreparation", {
+          status: "complete",
+          summary: [
+            formatCount("rule overrides", ruleCount),
+            formatCount("green", greenCount),
+            formatCount("yellow", yellowCount),
+            formatCount("red", redCount),
+          ].join(" . "),
+        })
+      );
       toast.success(
-        `Prepared ${withRules.length} transactions (${greenCount} green / ${yellowCount} yellow / ${redCount} red)`
+        `Import review is ready for ${withRules.length} transaction${
+          withRules.length !== 1 ? "s" : ""
+        } (${greenCount} green / ${yellowCount} yellow / ${redCount} red)`
       );
     } catch (error) {
       console.error("Error preparing import:", error);
-      toast.error("Failed to run AI cleanup and categorization.");
+      const details =
+        error instanceof Error
+          ? error.message
+          : "Failed to run AI cleanup and categorization.";
+      setPreparationError(details);
+      setPreparationStages((prev) =>
+        updatePreparationStage(prev, activeStage, {
+          status: "error",
+          summary: details,
+        })
+      );
+      toast.error(
+        `Import preparation failed during ${getPreparationStageLabel(activeStage)}. ${details}`
+      );
     } finally {
-      setLoading(false);
+      setPreparing(false);
     }
   };
 
   const handleUpdate = (id: string, updates: Partial<ParsedTransaction>) => {
     setTransactions((prev) =>
-      prev.map((transaction) => {
-        if (transaction.id !== id) return transaction;
-
-        const nextCleaned = updates.cleanedMerchant ?? updates.name ?? transaction.cleanedMerchant;
-        const nextName = updates.name ?? (nextCleaned || transaction.name);
-
-        return {
-          ...transaction,
-          ...updates,
-          cleanedMerchant: nextCleaned,
-          name: nextName,
-          categorizationSource:
-            updates.categoryId !== undefined || updates.cleanedMerchant !== undefined
-              ? "manual"
-              : transaction.categorizationSource,
-          categorizationTier:
-            updates.categoryId !== undefined || updates.cleanedMerchant !== undefined
-              ? "green"
-              : transaction.categorizationTier,
-          categorizationConfidence:
-            updates.categoryId !== undefined || updates.cleanedMerchant !== undefined
-              ? 1
-              : transaction.categorizationConfidence,
-        };
-      })
+      prev.map((transaction) =>
+        transaction.id === id
+          ? applyManualImportTransactionUpdate(transaction, updates)
+          : transaction
+      )
     );
   };
 
-  const handleApplyMerchantToAll = async (transactionId: string) => {
-    if (!user) {
-      toast.error("Not authenticated");
-      return;
-    }
-
+  const handleApplyMerchantToAll = (transactionId: string) => {
     const current = transactions.find((transaction) => transaction.id === transactionId);
     if (!current) return;
 
-    const rawDescription = current.rawDescription || current.name;
     const cleanedMerchant = (current.cleanedMerchant || current.name || "").trim();
     if (!cleanedMerchant) {
       toast.error("Merchant name cannot be empty.");
       return;
     }
 
-    const rawKey = normalizeRaw(rawDescription);
-    setTransactions((prev) =>
-      prev.map((transaction) => {
-        const candidateRaw = transaction.rawDescription || transaction.name;
-        if (normalizeRaw(candidateRaw) !== rawKey) {
-          return transaction;
-        }
-
-        return {
-          ...transaction,
-          cleanedMerchant,
-          name: cleanedMerchant,
-          categoryId: current.categoryId,
-          categorizationSource: "manual",
-          categorizationTier: "green",
-          categorizationConfidence: 1,
-        };
-      })
-    );
+    setTransactions((prev) => applyMerchantOverrideToMatchingTransactions(prev, transactionId));
 
     toast.success("Applied merchant override locally. It will be saved on import.");
   };
@@ -235,34 +318,28 @@ export default function ImportPage() {
     try {
       setLoading(true);
 
-      const mappingUpdatesByRaw = new Map<
-        string,
-        { rawDescription: string; cleanedMerchant: string; categoryId?: string }
-      >();
+      const manualOverrides = collectManualMappingOverrides(selectedTransactions);
 
-      for (const transaction of selectedTransactions) {
-        const rawDescription = transaction.rawDescription || transaction.name;
-        const cleanedMerchant = transaction.cleanedMerchant || transaction.name;
-
-        if (!rawDescription || !cleanedMerchant) continue;
-
-        mappingUpdatesByRaw.set(normalizeRaw(rawDescription), {
-          rawDescription,
-          cleanedMerchant,
-          categoryId: transaction.categoryId,
-        });
-      }
-
-      if (mappingUpdatesByRaw.size > 0) {
-        await cleanupBatch(
-          user.uid,
-          Array.from(mappingUpdatesByRaw.values()).map((update, index) => ({
-            id: `${index}`,
-            rawDescription: update.rawDescription,
-            overrideCleanedName: update.cleanedMerchant,
-            categoryId: update.categoryId,
-          }))
-        );
+      if (manualOverrides.length > 0) {
+        try {
+          for (let i = 0; i < manualOverrides.length; i += IMPORT_OVERRIDE_SYNC_BATCH_SIZE) {
+            const chunk = manualOverrides.slice(i, i + IMPORT_OVERRIDE_SYNC_BATCH_SIZE);
+            await cleanupBatch(
+              user.uid,
+              chunk.map((update, index) => ({
+                id: `${i + index}`,
+                rawDescription: update.rawDescription,
+                overrideCleanedName: update.cleanedMerchant,
+                categoryId: update.categoryId,
+              }))
+            );
+          }
+        } catch (error) {
+          console.warn("Import override sync failed; continuing with transaction import", error);
+          toast.warning(
+            "Imported transactions will continue, but some manual import overrides could not be saved for future suggestions."
+          );
+        }
       }
 
       const result = await createBulkTransactions(
@@ -295,6 +372,9 @@ export default function ImportPage() {
   const handleCancel = () => {
     setTransactions([]);
     setEmptyParseMessage(null);
+    setParsedTransactions([]);
+    setPreparationStages(createPreparationStages());
+    setPreparationError(null);
     setStep("upload");
   };
 
@@ -304,6 +384,9 @@ export default function ImportPage() {
     setSelectedSourceName(null);
     setImportedCount(0);
     setEmptyParseMessage(null);
+    setParsedTransactions([]);
+    setPreparationStages(createPreparationStages());
+    setPreparationError(null);
     setStep("source");
   };
 
@@ -361,11 +444,54 @@ export default function ImportPage() {
       {step === "source" && <ImportSourceSelector onSelect={handleSourceSelect} />}
 
       {step === "upload" && (
-        <ImportUploader
-          onParse={handleParse}
-          onEmptyParse={(message) => setEmptyParseMessage(message || null)}
-          emptyParseMessage={emptyParseMessage}
-        />
+        <div className="space-y-4">
+          <ImportUploader
+            onParse={handleParse}
+            onEmptyParse={(message) => setEmptyParseMessage(message || null)}
+            onFileProcessingStart={() => {
+              setTransactions([]);
+              setParsedTransactions([]);
+              setPreparationError(null);
+              setPreparationStages(
+                updatePreparationStage(createPreparationStages(), "parsing", {
+                  status: "active",
+                  summary: "Reading the file and extracting raw transaction rows.",
+                })
+              );
+            }}
+            onFileParsed={(_, transactionCount) => {
+              setPreparationStages((prev) =>
+                updatePreparationStage(prev, "parsing", {
+                  status: "complete",
+                  summary: `Parsed ${transactionCount} transaction${
+                    transactionCount !== 1 ? "s" : ""
+                  } from the uploaded file.`,
+                })
+              );
+            }}
+            onFileProcessingError={(message) => {
+              setPreparationError(message);
+              setPreparationStages((prev) =>
+                updatePreparationStage(prev, "parsing", {
+                  status: "error",
+                  summary: message,
+                })
+              );
+            }}
+            emptyParseMessage={emptyParseMessage}
+            busy={preparing || cleanupLoading}
+          />
+          {showPreparationProgress && (
+            <ImportPreparationProgress
+              stages={preparationStages}
+              errorMessage={preparationError}
+              canRetry={!combinedLoading && parsedTransactions.length > 0}
+              onRetry={() => {
+                void handleParse(parsedTransactions);
+              }}
+            />
+          )}
+        </div>
       )}
 
       {step === "preview" && (

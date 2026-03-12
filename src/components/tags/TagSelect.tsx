@@ -11,6 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DARK_CARD_SURFACE,
+  getAccessibleAccentStyles,
+} from "@/lib/utils/colorContrast";
 
 interface TagSelectProps {
   selectedTagIds: string[];
@@ -51,17 +55,21 @@ export function TagSelect({ selectedTagIds, onChange, tags }: TagSelectProps) {
                 : "All tags selected"}
             </div>
           ) : (
-            availableTags.map((tag) => (
-              <SelectItem key={tag.id} value={tag.id}>
-                <span className="flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: tag.color }}
-                  />
-                  {tag.name}
-                </span>
-              </SelectItem>
-            ))
+            availableTags.map((tag) => {
+              const accent = getAccessibleAccentStyles(tag.color, DARK_CARD_SURFACE);
+
+              return (
+                <SelectItem key={tag.id} value={tag.id}>
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: accent.dotColor }}
+                    />
+                    {tag.name}
+                  </span>
+                </SelectItem>
+              );
+            })
           )}
         </SelectContent>
       </Select>

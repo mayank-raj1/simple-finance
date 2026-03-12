@@ -41,11 +41,15 @@ export function useMerchantCleanup() {
   const cleanupBatch = useCallback(
     async (
       userId: string,
-      items: CleanupBatchItem[]
+      items: CleanupBatchItem[],
+      options?: {
+        includeCategorization?: boolean;
+        importSourceId?: string | null;
+      }
     ): Promise<Record<string, MerchantCleanupResult>> => {
       try {
         setLoading(true);
-        const result = await cleanupMerchantBatchRequest(userId, items);
+        const result = await cleanupMerchantBatchRequest(userId, items, options);
         setError(null);
         return result;
       } catch (cleanupError) {

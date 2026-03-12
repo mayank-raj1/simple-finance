@@ -18,12 +18,15 @@ export function parseCSV(text: string): ParsedTransaction[] {
   const lines = text.trim().split("\n");
   const transactions: ParsedTransaction[] = [];
 
+  const firstDataLine = lines.find((line) => line.trim().length > 0) || "";
+  const delimiter: "," | "\t" = firstDataLine.includes("\t") ? "\t" : ",";
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
 
-    // Split by tab character
-    const columns = line.split("\t");
+    // Support both legacy tab-separated exports and standard comma CSV files.
+    const columns = delimiter === "\t" ? line.split("\t") : parseCSVLine(line);
 
     // Skip if not enough columns
     if (columns.length < 4) continue;

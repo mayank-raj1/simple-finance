@@ -1,11 +1,13 @@
 import {
   GoogleAuthProvider,
+  deleteUser,
   signInWithPopup,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   User,
 } from "firebase/auth";
-import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./config";
 import { seedDefaultCategories } from "../services/categoryService";
 
@@ -50,6 +52,48 @@ export async function signInWithGoogle(): Promise<User> {
 
 export async function signOut(): Promise<void> {
   await firebaseSignOut(auth());
+}
+
+export async function deleteCurrentAccount(): Promise<void> {
+  const currentUser = auth().currentUser;
+
+  if (!currentUser) {
+    throw new Error("Not authenticated");
+  }
+
+  // Reauthenticate first so we do not delete Firestore data and then fail auth deletion
+  // due to a stale session requiring recent login.
+  await reauthenticateWithPopup(currentUser, googleProvider);
+  const idToken = await currentUser.getIdToken(true);
+
+  const response = await fetch("/api/account/delete", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    let message = "Failed to delete account.";
+    try {
+      const body = (await response.json()) as { error?: string };
+      if (body?.error) {
+        message = body.error;
+      }
+    } catch {
+      // Ignore JSON parse failures and use generic error.
+    }
+    throw new Error(message);
+  }
+
+  // The user is deleted on the server (Admin SDK), but explicitly clearing local auth state
+  // avoids stale UI if the auth observer lags.
+  try {
+    await deleteUser(currentUser);
+  } catch {
+    await firebaseSignOut(auth());
+  }
 }
 
 export function onAuthChange(callback: (user: User | null) => void) {

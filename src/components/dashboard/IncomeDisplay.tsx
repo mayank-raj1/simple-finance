@@ -59,12 +59,12 @@ export function IncomeDisplay() {
       <CardContent className="p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-900/50">
-              <DollarSign className="h-5 w-5 text-green-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-success-soft">
+              <DollarSign className="h-5 w-5 text-success" />
             </div>
             <div>
               <p className="text-sm text-gray-400">Monthly Income</p>
-              <p className="text-xs text-gray-500">{monthLabel}</p>
+              <p className="text-xs text-tertiary">{monthLabel}</p>
             </div>
           </div>
 
@@ -90,7 +90,7 @@ export function IncomeDisplay() {
                 />
               </div>
               <Button size="icon" variant="ghost" onClick={handleSave}>
-                <Check className="h-4 w-4 text-green-400" />
+                <Check className="h-4 w-4 text-success" />
               </Button>
               <Button size="icon" variant="ghost" onClick={handleCancel}>
                 <X className="h-4 w-4 text-gray-400" />
@@ -101,10 +101,10 @@ export function IncomeDisplay() {
               {income ? (
                 <MoneyDisplay
                   amount={income.amount}
-                  className="text-2xl font-bold text-green-500"
+                  className="text-2xl font-bold text-success"
                 />
               ) : (
-                <span className="text-xl text-gray-500">Not set</span>
+                <span className="text-xl text-tertiary">Not set</span>
               )}
               <Button size="icon" variant="ghost" onClick={handleEdit}>
                 <Pencil className="h-4 w-4 text-gray-400" />

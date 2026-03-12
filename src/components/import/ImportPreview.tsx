@@ -14,6 +14,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  getImportDecisionSourceLabel,
+  summarizeImportDecisions,
+} from "@/lib/utils/importTransparency";
 
 interface ImportPreviewProps {
   transactions: ParsedTransaction[];
@@ -63,6 +67,7 @@ export function ImportPreview({
 
   const selectedTransactions = transactions.filter((transaction) => transaction.selected);
   const selectedCount = selectedTransactions.length;
+  const decisionSummary = summarizeImportDecisions(transactions);
 
   const totalIncome = selectedTransactions
     .filter((transaction) => transaction.type === "income")
@@ -83,6 +88,19 @@ export function ImportPreview({
 
   const allSelected = transactions.length > 0 && transactions.every((transaction) => transaction.selected);
   const someSelected = transactions.some((transaction) => transaction.selected);
+  const categorySourceHighlights = ([
+    "memory",
+    "ai",
+    "default",
+    "rule",
+    "manual",
+    "none",
+  ] as const)
+    .map((source) => ({
+      source,
+      count: decisionSummary.categorySourceCounts[source],
+    }))
+    .filter((item) => item.count > 0);
 
   const handleSelectAll = (selected: boolean) => {
     transactions.forEach((transaction) => {
@@ -115,20 +133,55 @@ export function ImportPreview({
         <CardTitle>Review Transactions</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="mb-4 p-4 bg-surface-inset rounded-lg space-y-3">
-          <div className="flex flex-wrap items-center gap-6">
-            <div>
-              <span className="text-sm text-secondary">Selected: </span>
-              <span className="font-semibold text-primary">
-                {selectedCount} of {transactions.length}
+        <div className="mb-4 rounded-xl border border-white/10 bg-surface-inset p-4 space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="flex flex-wrap items-center gap-6">
+              <div>
+                <span className="text-sm text-secondary">Selected: </span>
+                <span className="font-semibold text-primary">
+                  {selectedCount} of {transactions.length}
+                </span>
+              </div>
+              <div className="h-4 w-px bg-gray-500" />
+              <div className="text-sm text-green-400">
+                Income: ${(totalIncome / 100).toFixed(2)}
+              </div>
+              <div className="text-sm text-red-400">
+                Expenses: ${(totalExpense / 100).toFixed(2)}
+              </div>
+              <div className="text-sm text-green-500">Green: {tierCounts.green}</div>
+              <div className="text-sm text-amber-500">Yellow: {tierCounts.yellow}</div>
+              <div className="text-sm text-red-500">Red: {tierCounts.red}</div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-100">
+                Needs attention: {decisionSummary.needsAttention}
+              </span>
+              <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-sky-100">
+                Renamed merchants: {decisionSummary.renamedMerchants}
+              </span>
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-emerald-100">
+                Rule overrides: {decisionSummary.ruleOverrides}
+              </span>
+              <span className="rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-1 text-fuchsia-100">
+                Manual changes: {decisionSummary.manualOverrides}
+              </span>
+              <span className="rounded-full border border-slate-400/30 bg-slate-500/10 px-3 py-1 text-slate-200">
+                Uncategorized: {decisionSummary.uncategorized}
               </span>
             </div>
-            <div className="h-4 w-px bg-gray-500" />
-            <div className="text-sm text-green-400">Income: ${(totalIncome / 100).toFixed(2)}</div>
-            <div className="text-sm text-red-400">Expenses: ${(totalExpense / 100).toFixed(2)}</div>
-            <div className="text-sm text-green-500">Green: {tierCounts.green}</div>
-            <div className="text-sm text-amber-500">Yellow: {tierCounts.yellow}</div>
-            <div className="text-sm text-red-500">Red: {tierCounts.red}</div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs">
+            {categorySourceHighlights.map((item) => (
+              <span
+                key={item.source}
+                className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-slate-200"
+              >
+                {getImportDecisionSourceLabel(item.source)}: {item.count}
+              </span>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

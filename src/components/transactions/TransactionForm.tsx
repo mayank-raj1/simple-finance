@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,10 +16,12 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TransactionFormData } from "@/lib/types/transaction";
+import { CategoryFormData } from "@/lib/types/category";
 import { useCategories } from "@/lib/hooks/useCategories";
 import { useImportSources } from "@/lib/hooks/useImportSources";
 import { useTags } from "@/lib/hooks/useTags";
 import { TagSelect } from "@/components/tags/TagSelect";
+import { CategoryForm } from "@/components/categories/CategoryForm";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -39,10 +42,11 @@ export function TransactionForm({
   submitLabel = "Add Transaction",
 }: TransactionFormProps) {
   const router = useRouter();
-  const { categories } = useCategories();
+  const { categories, addCategory } = useCategories();
   const { sources } = useImportSources();
   const { tags } = useTags();
   const [loading, setLoading] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
 
   const [formData, setFormData] = useState<TransactionFormData>({
     name: initialData?.name || "",
@@ -61,6 +65,21 @@ export function TransactionForm({
       c.isActive &&
       c.classification === (formData.type === "income" ? "income" : "expense")
   );
+
+  const existingCategoryNames = categories.map((category) => category.name);
+
+  const quickCategoryInitialData: Partial<CategoryFormData> = {
+    type: formData.type === "income" ? "income" : "variable",
+    classification: formData.type === "income" ? "income" : "expense",
+    budgetAmount: 0,
+    isActive: true,
+  };
+
+  const handleQuickCreateCategory = async (data: CategoryFormData) => {
+    const categoryId = await addCategory(data);
+    setFormData((prev) => ({ ...prev, categoryId }));
+    toast.success("Category created and selected");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +203,19 @@ export function TransactionForm({
 
           {/* Category */}
           <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="category">Category</Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => setCategoryDialogOpen(true)}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                New Category
+              </Button>
+            </div>
             <Select
               value={formData.categoryId}
               onValueChange={(value) =>
@@ -275,6 +306,14 @@ export function TransactionForm({
           </div>
         </CardContent>
       </Card>
+
+      <CategoryForm
+        open={categoryDialogOpen}
+        onOpenChange={setCategoryDialogOpen}
+        initialData={quickCategoryInitialData}
+        onSubmit={handleQuickCreateCategory}
+        existingNames={existingCategoryNames}
+      />
     </form>
   );
 }

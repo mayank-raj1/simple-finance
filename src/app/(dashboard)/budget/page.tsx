@@ -93,7 +93,7 @@ export default function BudgetPage() {
                   />
                   <span>{item.category.name}</span>
                 </div>
-                <MoneyDisplay amount={item.spent} className="font-medium text-red-600" />
+                <MoneyDisplay amount={item.spent} className="font-medium text-danger" />
               </div>
             ))}
           </CardContent>

@@ -9,6 +9,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  DARK_CARD_SURFACE,
+  getAccessibleAccentStyles,
+} from "@/lib/utils/colorContrast";
 
 interface TagListProps {
   tags: Tag[];
@@ -27,54 +31,61 @@ export function TagList({ tags, onEdit, onDelete }: TagListProps) {
 
   return (
     <div className="space-y-2">
-      {tags.map((tag) => (
-        <div
-          key={tag.id}
-          className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors group"
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className="h-8 w-8 rounded-full flex items-center justify-center"
-              style={{ backgroundColor: `${tag.color}20` }}
-            >
-              <div
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: tag.color }}
-              />
-            </div>
-            <span className="font-medium">{tag.name}</span>
-          </div>
+      {tags.map((tag) => {
+        const accent = getAccessibleAccentStyles(tag.color, DARK_CARD_SURFACE);
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
+        return (
+          <div
+            key={tag.id}
+            className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors group"
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="flex h-8 w-8 items-center justify-center rounded-full border"
+                style={{
+                  backgroundColor: accent.backgroundColor,
+                  borderColor: accent.borderColor,
+                }}
               >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {onEdit && (
-                <DropdownMenuItem onClick={() => onEdit(tag)}>
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Edit
-                </DropdownMenuItem>
-              )}
-              {onDelete && (
-                <DropdownMenuItem
-                  className="text-red-600"
-                  onClick={() => onDelete(tag.id)}
+                <div
+                  className="h-3 w-3 rounded-full"
+                  style={{ backgroundColor: accent.dotColor }}
+                />
+              </div>
+              <span className="font-medium">{tag.name}</span>
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
                 >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Delete
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ))}
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {onEdit && (
+                  <DropdownMenuItem onClick={() => onEdit(tag)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Edit
+                  </DropdownMenuItem>
+                )}
+                {onDelete && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => onDelete(tag.id)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      })}
     </div>
   );
 }

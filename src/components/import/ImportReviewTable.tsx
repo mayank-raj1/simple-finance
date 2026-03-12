@@ -88,13 +88,13 @@ export function ImportReviewTable({
             <div className="h-12 w-px bg-border" />
             <div>
               <p className="text-sm text-muted-foreground">Total Income</p>
-              <p className="text-lg font-semibold text-green-600">
+              <p className="text-lg font-semibold text-success">
                 {formatCurrency(totalIncome)}
               </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Total Expense</p>
-              <p className="text-lg font-semibold text-red-600">
+              <p className="text-lg font-semibold text-danger">
                 {formatCurrency(totalExpense)}
               </p>
             </div>

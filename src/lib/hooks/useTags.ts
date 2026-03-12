@@ -24,9 +24,6 @@ export function useTags() {
 
   useEffect(() => {
     if (!user) {
-      setTags([]);
-      setLoading(false);
-      setError(null);
       return;
     }
 
@@ -71,9 +68,9 @@ export function useTags() {
   };
 
   return {
-    tags,
+    tags: user ? tags : [],
     loading: authLoading || (user ? loading : false),
-    error,
+    error: user ? error : null,
     addTag,
     editTag,
     removeTag,

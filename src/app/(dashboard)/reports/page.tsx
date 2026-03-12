@@ -75,12 +75,12 @@ export default function ReportsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Income</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-500" />
+            <TrendingUp className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
             <MoneyDisplay
               amount={monthlyTotals.income}
-              className="text-2xl font-bold text-green-600"
+              className="text-2xl font-bold text-success"
             />
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
@@ -89,12 +89,12 @@ export default function ReportsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Expenses</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-500" />
+            <TrendingDown className="h-4 w-4 text-danger" />
           </CardHeader>
           <CardContent>
             <MoneyDisplay
               amount={monthlyTotals.expenses}
-              className="text-2xl font-bold text-red-600"
+              className="text-2xl font-bold text-danger"
             />
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>

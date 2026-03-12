@@ -112,7 +112,7 @@ export function Sidebar() {
         </div>
         <Button
           variant="outline"
-          className="w-full justify-start text-red-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+          className="w-full justify-start text-danger hover:text-danger hover:bg-red-50 dark:hover:bg-red-950"
           onClick={() => logOut()}
         >
           <LogOut className="mr-2 h-4 w-4" />

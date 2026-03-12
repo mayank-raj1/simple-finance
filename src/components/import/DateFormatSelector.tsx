@@ -42,7 +42,7 @@ export function DateFormatSelector({
     if (!parsed) {
       return <span className="text-destructive">Invalid</span>;
     }
-    return <span className="text-green-600">{format(parsed, 'MMM dd, yyyy')}</span>;
+    return <span className="text-success">{format(parsed, 'MMM dd, yyyy')}</span>;
   };
 
   return (

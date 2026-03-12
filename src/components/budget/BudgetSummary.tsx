@@ -45,7 +45,7 @@ export function BudgetSummary({ budget }: BudgetSummaryProps) {
           </div>
           <div>
             <p className="text-xs text-muted-foreground">Remaining</p>
-            <p className={budget.remaining >= 0 ? "font-semibold text-green-600" : "font-semibold text-red-600"}>
+            <p className={budget.remaining >= 0 ? "font-semibold text-success" : "font-semibold text-danger"}>
               <MoneyDisplay amount={budget.remaining} />
             </p>
           </div>

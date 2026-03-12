@@ -4,55 +4,75 @@ import { useState, useRef, ChangeEvent, DragEvent } from "react";
 import { parseCSV } from "@/lib/utils/csvParser";
 import { ParsedTransaction } from "@/lib/types/import";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Upload, FileText } from "lucide-react";
+import { Upload, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface ImportUploaderProps {
   onParse: (transactions: ParsedTransaction[]) => void | Promise<void>;
   onEmptyParse?: (message: string) => void;
+  onFileProcessingStart?: (fileName: string) => void;
+  onFileParsed?: (fileName: string, transactionCount: number) => void;
+  onFileProcessingError?: (message: string) => void;
   emptyParseMessage?: string | null;
+  busy?: boolean;
 }
 
 export function ImportUploader({
   onParse,
   onEmptyParse,
+  onFileProcessingStart,
+  onFileParsed,
+  onFileProcessingError,
   emptyParseMessage,
+  busy = false,
 }: ImportUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File) => {
+    if (busy) return;
+
     if (!file.name.endsWith(".csv") && !file.name.endsWith(".txt")) {
       toast.error("Invalid file type. Please upload a .csv or .txt file.");
       return;
     }
 
+    onFileProcessingStart?.(file.name);
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         const text = e.target?.result as string;
         const transactions = parseCSV(text);
 
         if (transactions.length === 0) {
-          onEmptyParse?.("No parseable transactions found in the uploaded file.");
+          const message = "No parseable transactions found in the uploaded file.";
+          onEmptyParse?.(message);
+          onFileProcessingError?.(message);
           toast.error("No valid transactions found in the file.");
           return;
         }
 
         setFileName(file.name);
         onEmptyParse?.("");
-        onParse(transactions);
-        toast.success(`Parsed ${transactions.length} transactions`);
+        onFileParsed?.(file.name, transactions.length);
+        toast.success(`Parsed ${transactions.length} transactions. Starting AI scan...`);
+        await onParse(transactions);
       } catch (error) {
         console.error("Error parsing CSV:", error);
-        onEmptyParse?.("Failed to parse file. Please verify the CSV format and try again.");
-        toast.error("Failed to parse file. Please check the format.");
+        const message = "Failed to process file. Please verify the CSV format and try again.";
+        onEmptyParse?.(message);
+        onFileProcessingError?.(message);
+        if (error instanceof Error && error.message) {
+          toast.error(error.message);
+        } else {
+          toast.error("Failed to process file. Please check the format.");
+        }
       }
     };
 
     reader.onerror = () => {
+      onFileProcessingError?.("Failed to read file.");
       toast.error("Failed to read file.");
     };
 
@@ -60,6 +80,7 @@ export function ImportUploader({
   };
 
   const handleFileInput = (e: ChangeEvent<HTMLInputElement>) => {
+    if (busy) return;
     const file = e.target.files?.[0];
     if (file) {
       handleFile(file);
@@ -67,23 +88,27 @@ export function ImportUploader({
   };
 
   const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (busy) return;
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(true);
   };
 
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (busy) return;
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (busy) return;
     e.preventDefault();
     e.stopPropagation();
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (busy) return;
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
@@ -95,6 +120,7 @@ export function ImportUploader({
   };
 
   const handleClick = () => {
+    if (busy) return;
     fileInputRef.current?.click();
   };
 
@@ -108,11 +134,18 @@ export function ImportUploader({
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           className={`
-            border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
+            border-2 border-dashed rounded-lg p-8 text-center
             transition-colors duration-200
-            ${isDragging
-              ? "border-primary bg-primary/5"
-              : "border-secondary hover:border-primary hover:bg-container-hover"
+            ${busy
+              ? "cursor-not-allowed opacity-80 border-secondary bg-surface-inset"
+              : "cursor-pointer"
+            }
+            ${
+              busy
+                ? "border-secondary bg-surface-inset"
+                : isDragging
+                  ? "border-primary bg-primary/5"
+                  : "border-secondary hover:border-primary hover:bg-container-hover"
             }
           `}
         >
@@ -121,6 +154,7 @@ export function ImportUploader({
             type="file"
             accept=".csv,.txt"
             onChange={handleFileInput}
+            disabled={busy}
             className="hidden"
           />
 
@@ -145,7 +179,7 @@ export function ImportUploader({
                     Drop your CSV file here, or click to browse
                   </p>
                   <p className="text-sm text-secondary mt-1">
-                    Supports .csv and .txt files with tab-separated values
+                    Supports standard comma CSV and tab-separated bank exports
                   </p>
                 </div>
               </>
@@ -153,14 +187,28 @@ export function ImportUploader({
           </div>
         </div>
 
+        {busy && (
+          <div className="mt-4 rounded-lg border border-primary/30 bg-primary/10 p-4">
+            <div className="flex items-start gap-3">
+              <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-primary" />
+              <div>
+                <p className="text-sm font-medium text-primary">Current file is processing</p>
+                <p className="mt-1 text-sm text-secondary">
+                  Upload is locked until preparation finishes. Detailed progress is shown below.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="mt-4 p-4 bg-surface-inset rounded-lg">
           <h4 className="text-sm font-medium text-primary mb-2">
             Expected Format:
           </h4>
           <code className="text-xs text-secondary font-mono">
-            Date&nbsp;&nbsp;&nbsp;&nbsp;Description&nbsp;&nbsp;&nbsp;&nbsp;Debit&nbsp;&nbsp;&nbsp;&nbsp;Credit&nbsp;&nbsp;&nbsp;&nbsp;Card
+            Date,Description,Debit,Credit,Card
             <br />
-            2025-12-19&nbsp;&nbsp;TIM HORTONS&nbsp;&nbsp;9.47&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4505****4452
+            2025-12-19,&quot;TIM HORTONS #1866, ON&quot;,9.47,,4505****4452
           </code>
         </div>
 

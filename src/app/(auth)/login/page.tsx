@@ -38,7 +38,7 @@ export default function LoginPage() {
   if (user) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-surface">
-        <h1 className="text-2xl font-bold text-green-600">Already Logged In (Debug)</h1>
+        <h1 className="text-2xl font-bold text-success">Already Logged In (Debug)</h1>
         <p>You are authenticated as {user.email}.</p>
         <Button onClick={() => router.push('/')}>
           Go to Dashboard

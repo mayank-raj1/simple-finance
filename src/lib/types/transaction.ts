@@ -31,6 +31,9 @@ export interface Transaction {
   // Denormalized fields for efficient queries
   categoryName?: string;
   categoryColor?: string;
+  recurringTransactionId?: string;
+  recurringOccurrenceKey?: string;
+  recurringOccurrenceDate?: Timestamp;
 }
 
 export interface TransactionFormData {

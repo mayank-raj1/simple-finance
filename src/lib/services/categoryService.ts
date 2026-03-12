@@ -8,6 +8,7 @@ import {
   deleteDoc,
   query,
   orderBy,
+  limit,
   serverTimestamp,
   writeBatch,
 } from "firebase/firestore";
@@ -21,6 +22,36 @@ import {
 
 function getCategoriesRef(userId: string) {
   return collection(getDb(), "users", userId, "categories");
+}
+
+function slugifyCategoryKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getDefaultCategoryDocId(category: (typeof DEFAULT_CATEGORIES)[number]): string {
+  const slug = slugifyCategoryKey(category.name);
+  return `default-${category.classification}-${category.type}-${slug}`;
+}
+
+async function seedDefaultCategoriesWithDeterministicIds(userId: string): Promise<void> {
+  const batch = writeBatch(getDb());
+  const categoriesRef = getCategoriesRef(userId);
+
+  DEFAULT_CATEGORIES.forEach((category, index) => {
+    const docRef = doc(categoriesRef, getDefaultCategoryDocId(category));
+    batch.set(docRef, {
+      ...category,
+      order: index,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+
+  await batch.commit();
 }
 
 function normalizeCategoryName(name: string): string {
@@ -192,19 +223,20 @@ export async function deleteCategory(
   await deleteDoc(categoryRef);
 }
 
-export async function seedDefaultCategories(userId: string): Promise<void> {
-  const batch = writeBatch(getDb());
+export async function ensureDefaultCategoriesSeeded(
+  userId: string
+): Promise<{ seeded: boolean }> {
   const categoriesRef = getCategoriesRef(userId);
+  const snapshot = await getDocs(query(categoriesRef, limit(1)));
 
-  DEFAULT_CATEGORIES.forEach((category, index) => {
-    const docRef = doc(categoriesRef);
-    batch.set(docRef, {
-      ...category,
-      order: index,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  });
+  if (!snapshot.empty) {
+    return { seeded: false };
+  }
 
-  await batch.commit();
+  await seedDefaultCategoriesWithDeterministicIds(userId);
+  return { seeded: true };
+}
+
+export async function seedDefaultCategories(userId: string): Promise<void> {
+  await seedDefaultCategoriesWithDeterministicIds(userId);
 }

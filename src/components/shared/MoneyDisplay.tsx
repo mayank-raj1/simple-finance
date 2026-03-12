@@ -25,8 +25,8 @@ export function MoneyDisplay({
   return (
     <span
       className={cn(
-        colorCode && amount > 0 && "text-green-600",
-        colorCode && amount < 0 && "text-red-600",
+        colorCode && amount > 0 && "text-success",
+        colorCode && amount < 0 && "text-danger",
         className
       )}
     >

@@ -128,7 +128,7 @@ export function IconNav() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => logOut()}
-              className="cursor-pointer text-red-600 focus:text-red-600"
+              className="cursor-pointer text-danger focus:text-danger"
             >
               Log out
             </DropdownMenuItem>
