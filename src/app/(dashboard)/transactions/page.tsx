@@ -46,7 +46,7 @@ export default function TransactionsPage() {
     };
   }, [selectedYear, selectedMonth, filterType, filterCategories]);
 
-  const { transactions, loading, removeTransaction, refetch } = useTransactions(filters);
+  const { transactions, loading, removeTransaction } = useTransactions(filters);
   const { totals, loading: totalsLoading } = useMonthlyTotals(selectedYear, selectedMonth);
   const { categories: spendingCategories, loading: spendingLoading } = useSpendingByCategory(selectedYear, selectedMonth);
   const { categories: allCategories } = useCategories();
@@ -99,16 +99,16 @@ export default function TransactionsPage() {
 
   if (loading && totalsLoading) {
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         {/* Loading skeleton */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="h-8 w-40 animate-pulse rounded bg-gray-800" />
           <div className="flex gap-2">
             <div className="h-9 w-24 animate-pulse rounded bg-gray-800" />
             <div className="h-9 w-36 animate-pulse rounded bg-gray-800" />
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid gap-4 sm:grid-cols-3 sm:gap-6">
           {[1, 2, 3].map((i) => (
             <div key={i} className="space-y-2">
               <div className="h-3 w-16 animate-pulse rounded bg-gray-800" />
@@ -122,15 +122,15 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Top bar: Month Navigator + Actions */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3">
         <MonthNavigator
           year={selectedYear}
           month={selectedMonth}
           onMonthChange={handleMonthChange}
         />
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button asChild variant="outline" size="sm">
             <Link href="/transactions/import">
               <Upload className="mr-2 h-4 w-4" />
@@ -163,18 +163,18 @@ export default function TransactionsPage() {
       {/* Recent Transactions Section */}
       <div>
         {/* Section header — outside the card */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex flex-col gap-3">
           <h2 className="text-lg font-semibold text-primary">
             Recent Transactions
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {/* Filter popover */}
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-9 w-9 relative"
+                  className="relative h-10 w-10 self-start"
                 >
                   <Filter className="h-4 w-4" />
                   {activeFilterCount > 0 && (
@@ -254,11 +254,11 @@ export default function TransactionsPage() {
             </Popover>
 
             {/* Search */}
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
               <Input
                 placeholder="Search..."
-                className="pl-9 h-9 w-44 text-sm bg-transparent"
+                className="h-10 w-full bg-transparent pl-9 text-sm sm:w-56"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -268,7 +268,7 @@ export default function TransactionsPage() {
 
         {/* Transaction list — inside a card */}
         <div className="bg-container rounded-xl shadow-border-xs">
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {transactions.length === 0 ? (
               <EmptyState
                 icon={ArrowLeftRight}

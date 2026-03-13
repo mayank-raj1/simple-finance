@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { LayoutProvider } from '@/contexts/LayoutContext';
 import { IconNav } from '@/components/layout/IconNav';
@@ -11,6 +11,28 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { MobileSidebarOverlay } from '@/components/layout/MobileSidebarOverlay';
 import { Button } from '@/components/ui/button';
 
+function shouldHideMobileDock(pathname: string): boolean {
+  if (pathname.startsWith('/chat')) {
+    return true;
+  }
+
+  if (pathname === '/transactions/import' || pathname === '/transactions/new') {
+    return true;
+  }
+
+  if (pathname.startsWith('/budget/edit')) {
+    return true;
+  }
+
+  const transactionSegments = pathname.split('/').filter(Boolean);
+  return (
+    transactionSegments[0] === 'transactions' &&
+    transactionSegments.length > 1 &&
+    transactionSegments[1] !== 'import' &&
+    transactionSegments[1] !== 'new'
+  );
+}
+
 export default function DashboardLayout({
   children,
 }: {
@@ -18,6 +40,8 @@ export default function DashboardLayout({
 }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const hideMobileDock = shouldHideMobileDock(pathname);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -47,7 +71,7 @@ export default function DashboardLayout({
 
   return (
     <LayoutProvider>
-      <div className="flex flex-col lg:flex-row h-screen bg-surface overflow-hidden">
+      <div className="flex min-h-dvh flex-col bg-surface lg:h-screen lg:flex-row lg:overflow-hidden">
         {/* Mobile Top Navigation */}
         <MobileTopNav />
 
@@ -58,8 +82,10 @@ export default function DashboardLayout({
         <IconNav />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">
-          <div className="max-w-5xl mx-auto px-4 lg:px-10 py-6">
+        <main
+          className={`flex-1 overflow-y-auto ${hideMobileDock ? 'pb-6' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'} lg:pb-0`}
+        >
+          <div className="mx-auto max-w-5xl px-4 pb-4 pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-5 sm:pb-6 sm:pt-[calc(env(safe-area-inset-top)+4.5rem)] lg:px-10 lg:py-6">
             {children}
           </div>
         </main>
@@ -68,7 +94,7 @@ export default function DashboardLayout({
         <IntegratedChatSidebar />
 
         {/* Mobile Bottom Navigation */}
-        <MobileBottomNav />
+        <MobileBottomNav hidden={hideMobileDock} />
       </div>
     </LayoutProvider>
   );

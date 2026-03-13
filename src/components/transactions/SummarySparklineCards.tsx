@@ -49,9 +49,9 @@ export function SummarySparklineCards({
 }: SummarySparklineCardsProps) {
     if (loading) {
         return (
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid gap-4 sm:grid-cols-3 sm:gap-6">
                 {[1, 2, 3].map((i) => (
-                    <div key={i} className="space-y-2">
+                    <div key={i} className="space-y-2 rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                         <div className="h-3 w-16 animate-pulse rounded bg-gray-800" />
                         <div className="h-8 w-32 animate-pulse rounded bg-gray-800" />
                         <div className="h-8 w-full animate-pulse rounded bg-gray-800" />
@@ -62,13 +62,13 @@ export function SummarySparklineCards({
     }
 
     return (
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid gap-4 sm:grid-cols-3 sm:gap-6">
             {/* Income */}
-            <div>
+            <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                 <p className="text-sm text-gray-400 mb-1">Income</p>
                 <MoneyDisplay
                     amount={income}
-                    className="text-3xl font-bold text-success"
+                    className="text-2xl font-bold text-success sm:text-3xl"
                 />
                 <Sparkline
                     color="#12B76A"
@@ -77,11 +77,11 @@ export function SummarySparklineCards({
             </div>
 
             {/* Expenses */}
-            <div>
+            <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                 <p className="text-sm text-gray-400 mb-1">Expenses</p>
                 <MoneyDisplay
                     amount={expenses}
-                    className="text-3xl font-bold text-danger"
+                    className="text-2xl font-bold text-danger sm:text-3xl"
                 />
                 <Sparkline
                     color="#ED4E4E"
@@ -90,11 +90,11 @@ export function SummarySparklineCards({
             </div>
 
             {/* Net Saving */}
-            <div>
+            <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                 <p className="text-sm text-gray-400 mb-1">Net Saving</p>
                 <MoneyDisplay
                     amount={net}
-                    className="text-3xl font-bold"
+                    className="text-2xl font-bold sm:text-3xl"
                     colorCode
                 />
                 <Sparkline

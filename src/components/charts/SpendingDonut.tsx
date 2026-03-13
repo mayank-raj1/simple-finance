@@ -34,6 +34,28 @@ export function SpendingDonut({ data, currency = "USD" }: SpendingDonutProps) {
     color: item.color,
   }));
 
+  const renderLegend = () => (
+    <div className="mt-4 flex flex-wrap justify-center gap-2">
+      {chartData.map((item) => (
+        <div
+          key={item.name}
+          className="flex items-center gap-2 rounded-full border border-white/8 bg-white/[0.03] px-3 py-1 text-xs text-muted-foreground"
+        >
+          <span
+            className="h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: item.color }}
+          />
+          <span className="max-w-[120px] truncate text-primary sm:max-w-none">
+            {item.name}
+          </span>
+          <span>
+            {((item.value / total) * 100).toFixed(0)}%
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <ResponsiveContainer width="100%" height={300}>
       <PieChart>
@@ -41,8 +63,8 @@ export function SpendingDonut({ data, currency = "USD" }: SpendingDonutProps) {
           data={chartData}
           cx="50%"
           cy="50%"
-          innerRadius={60}
-          outerRadius={100}
+          innerRadius={50}
+          outerRadius={88}
           paddingAngle={2}
           dataKey="value"
         >
@@ -58,17 +80,7 @@ export function SpendingDonut({ data, currency = "USD" }: SpendingDonutProps) {
             borderRadius: "8px",
           }}
         />
-        <Legend
-          formatter={(value, entry) => {
-            const payload = entry?.payload as DataPoint | undefined;
-            const itemValue = payload?.value ?? 0;
-            return (
-              <span className="text-sm">
-                {value} ({((itemValue / total) * 100).toFixed(0)}%)
-              </span>
-            );
-          }}
-        />
+        <Legend verticalAlign="bottom" align="center" content={renderLegend} />
       </PieChart>
     </ResponsiveContainer>
   );

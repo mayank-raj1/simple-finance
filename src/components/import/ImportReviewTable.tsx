@@ -22,6 +22,7 @@ import { ImportValidationRow } from './ImportValidationRow';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { hasErrors } from '@/lib/utils/csvValidator';
 import { useAuth } from '@/contexts/AuthContext';
+import { format } from 'date-fns';
 
 interface ImportReviewTableProps {
   transactions: ParsedTransactionWithValidation[];
@@ -52,8 +53,7 @@ export function ImportReviewTable({
 
   const handleImport = async () => {
     if (!user?.uid) return;
-    const result = await onImport(user.uid);
-    // Error handling is done in the hook
+    await onImport(user.uid);
   };
 
   // Check which optional fields were mapped
@@ -79,8 +79,8 @@ export function ImportReviewTable({
     <div className="flex flex-col space-y-4">
       {/* Summary Bar */}
       <Card className="p-4 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-6">
             <div>
               <p className="text-sm text-muted-foreground">Selected</p>
               <p className="text-2xl font-bold">{selectedIds.size}</p>
@@ -109,8 +109,52 @@ export function ImportReviewTable({
         </div>
       </Card>
 
+      <div className="space-y-3 md:hidden">
+        {transactions.map(transaction => {
+          const errorCount = transaction.validationErrors.length;
+
+          return (
+            <Card
+              key={transaction.id}
+              className={errorCount > 0 ? 'border-destructive/50 bg-destructive/5 p-4' : 'p-4'}
+            >
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <label className="flex items-start gap-3">
+                  <Checkbox
+                    checked={selectedIds.has(transaction.id)}
+                    onCheckedChange={() => onToggleSelection(transaction.id)}
+                    disabled={errorCount > 0}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{transaction.merchant}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Row {transaction.rowNumber} . {format(transaction.date, 'MMM dd, yyyy')}
+                    </p>
+                  </div>
+                </label>
+                <p className="text-sm font-semibold">
+                  {formatCurrency(transaction.amount)}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{transaction.type}</Badge>
+                {showCategory && (
+                  <Badge variant="outline">{transaction.categoryId || 'No category'}</Badge>
+                )}
+                {errorCount > 0 && (
+                  <Badge variant="destructive">
+                    {errorCount} error{errorCount !== 1 ? 's' : ''}
+                  </Badge>
+                )}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
       {/* Table */}
-      <div className="border rounded-lg max-h-[400px] overflow-auto">
+      <div className="hidden max-h-[400px] overflow-auto rounded-lg border md:block">
         <Table>
           <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
@@ -160,14 +204,14 @@ export function ImportReviewTable({
       </div>
 
       {/* Actions */}
-      <div className="flex items-center justify-between pt-4 border-t">
+      <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           {selectedIds.size === 0
             ? 'Select transactions to import'
             : `${selectedIds.size} transaction${selectedIds.size !== 1 ? 's' : ''} ready to import`}
         </p>
 
-        <Button onClick={handleImport} disabled={!canProceed || loading}>
+        <Button onClick={handleImport} disabled={!canProceed || loading} className="w-full sm:w-auto">
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Import {selectedIds.size} Transaction{selectedIds.size !== 1 ? 's' : ''}
         </Button>

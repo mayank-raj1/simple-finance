@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useChat } from "@/lib/hooks/useChat";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ChatWindow } from "@/components/chat/ChatWindow";
-import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
@@ -58,9 +57,9 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-white/8 bg-black/20">
       {/* Mobile header */}
-      <div className="lg:hidden border-b border-alpha-white-200 px-4 py-3 flex items-center gap-2">
+      <div className="flex items-center gap-2 border-b border-alpha-white-200 px-4 py-3 lg:hidden">
         <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">
@@ -83,9 +82,9 @@ export default function ChatPage() {
       </div>
 
       {/* Main content */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Sidebar - desktop only */}
-        <div className="hidden lg:block w-80 h-full">
+        <div className="hidden h-full lg:block lg:w-80">
           <ChatSidebar
             chats={chats}
             onSelectChat={(chatId) => router.push(`/chat/${chatId}`)}
@@ -95,7 +94,7 @@ export default function ChatPage() {
         </div>
 
         {/* Chat window */}
-        <div className="flex-1 h-full">
+        <div className="min-h-0 flex-1">
           <ChatWindow
             messages={[]}
             onSend={handleSendFirstMessage}
