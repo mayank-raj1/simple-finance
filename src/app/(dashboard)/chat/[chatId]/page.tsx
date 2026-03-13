@@ -21,7 +21,6 @@ export default function ChatPage({ params }: ChatPageProps) {
     chats,
     messages,
     loading,
-    messagesLoading,
     sending,
     sendMessage,
     createChat,
@@ -70,16 +69,16 @@ export default function ChatPage({ params }: ChatPageProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-white/8 bg-black/20">
       {/* Mobile header */}
-      <div className="lg:hidden border-b border-alpha-white-200 px-4 py-3 flex items-center gap-2">
+      <div className="flex items-center gap-2 border-b border-alpha-white-200 px-4 py-3 lg:hidden">
         <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">
@@ -105,9 +104,9 @@ export default function ChatPage({ params }: ChatPageProps) {
       </div>
 
       {/* Main content */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Sidebar - desktop only */}
-        <div className="hidden lg:block w-80 h-full">
+        <div className="hidden h-full lg:block lg:w-80">
           <ChatSidebar
             chats={chats}
             currentChatId={chatId}
@@ -118,7 +117,7 @@ export default function ChatPage({ params }: ChatPageProps) {
         </div>
 
         {/* Chat window */}
-        <div className="flex-1 h-full">
+        <div className="min-h-0 flex-1">
           <ChatWindow
             messages={messages}
             onSend={handleSendMessage}

@@ -6,7 +6,8 @@ import { Category } from "@/lib/types/category";
 import { ImportRow } from "./ImportRow";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Repeat, Trash2 } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { format } from "date-fns";
 import {
   getImportDecisionSourceLabel,
   summarizeImportDecisions,
@@ -36,6 +38,16 @@ const TIER_ORDER: Record<string, number> = {
   yellow: 1,
   red: 2,
 };
+
+function getTierBadge(tier: ParsedTransaction["categorizationTier"]) {
+  if (tier === "green") {
+    return <Badge className="bg-green-600 hover:bg-green-600">Green</Badge>;
+  }
+  if (tier === "yellow") {
+    return <Badge className="bg-amber-500 hover:bg-amber-500">Yellow</Badge>;
+  }
+  return <Badge variant="destructive">Red</Badge>;
+}
 
 export function ImportPreview({
   transactions,
@@ -127,6 +139,14 @@ export function ImportPreview({
     });
   };
 
+  const getCategoryOptions = (transaction: ParsedTransaction) =>
+    categories.filter(
+      (category) => category.classification === transaction.type && category.isActive
+    );
+
+  const getCategoryName = (categoryId?: string) =>
+    categories.find((category) => category.id === categoryId)?.name || "No category";
+
   return (
     <Card>
       <CardHeader>
@@ -184,7 +204,7 @@ export function ImportPreview({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               variant="outline"
               size="sm"
@@ -197,9 +217,9 @@ export function ImportPreview({
               Accept All Green
             </Button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Select value={bulkCategoryId} onValueChange={setBulkCategoryId}>
-                <SelectTrigger className="w-[220px] h-8">
+                <SelectTrigger className="h-8 w-full sm:w-[220px]">
                   <SelectValue placeholder="Bulk category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -220,7 +240,107 @@ export function ImportPreview({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="space-y-3 md:hidden">
+          {visibleTransactions.map((transaction) => {
+            const finalSource = transaction.categoryDecision?.finalSource || "none";
+
+            return (
+              <div
+                key={transaction.id}
+                className="rounded-2xl border border-white/8 bg-white/[0.03] p-4"
+              >
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <label className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={transaction.selected}
+                      onChange={(event) =>
+                        onUpdate(transaction.id, { selected: event.target.checked })
+                      }
+                      className="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-primary">
+                        {transaction.cleanedMerchant || transaction.name}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {format(transaction.date, "MMM dd, yyyy")}
+                      </p>
+                    </div>
+                  </label>
+                  <p className="text-sm font-semibold text-primary tabular-nums">
+                    ${(Math.abs(transaction.amount) / 100).toFixed(2)}
+                  </p>
+                </div>
+
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  {getTierBadge(transaction.categoryDecision?.finalTier || transaction.categorizationTier)}
+                  <Badge variant="outline">
+                    {transaction.type === "income" ? "Income" : "Expense"}
+                  </Badge>
+                  <Badge variant="outline">
+                    {getImportDecisionSourceLabel(finalSource)}
+                  </Badge>
+                </div>
+
+                <div className="mb-3 rounded-xl border border-white/8 bg-black/20 px-3 py-2">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Category
+                  </p>
+                  <p className="mt-1 text-sm text-primary">
+                    {getCategoryName(transaction.categoryId)}
+                  </p>
+                </div>
+
+                <Select
+                  value={transaction.categoryId || "none"}
+                  onValueChange={(value) =>
+                    onUpdate(transaction.id, {
+                      categoryId: value === "none" ? undefined : value,
+                      ruleApplied: false,
+                    })
+                  }
+                >
+                  <SelectTrigger className="mb-3 w-full">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No category</SelectItem>
+                    {getCategoryOptions(transaction).map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onApplyMerchantToAll(transaction.id)}
+                  >
+                    <Repeat className="mr-2 h-3.5 w-3.5" />
+                    Apply All
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onRemove(transaction.id)}
+                    className="text-red-300 hover:text-red-200"
+                  >
+                    <Trash2 className="mr-2 h-3.5 w-3.5" />
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead className="bg-surface-inset">
               <tr>
@@ -261,11 +381,11 @@ export function ImportPreview({
         </div>
 
         {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-sm">
+          <div className="mt-4 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <p className="text-muted-foreground">
               Showing {pageStart + 1}-{Math.min(pageEnd, sortedTransactions.length)} of {sortedTransactions.length}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-start sm:self-auto">
               <Button
                 variant="outline"
                 size="sm"
@@ -289,11 +409,11 @@ export function ImportPreview({
           </div>
         )}
 
-        <div className="mt-6 flex items-center justify-end gap-3">
-          <Button variant="outline" onClick={onCancel} disabled={loading}>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+          <Button variant="outline" onClick={onCancel} disabled={loading} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button onClick={onImport} disabled={selectedCount === 0 || loading}>
+          <Button onClick={onImport} disabled={selectedCount === 0 || loading} className="w-full sm:w-auto">
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />

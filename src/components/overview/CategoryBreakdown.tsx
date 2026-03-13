@@ -7,219 +7,252 @@ import { centsToDollars } from "@/lib/utils/money";
 
 // Fallback colors for categories without one
 const FALLBACK_COLORS = [
-    "#bef264", // lime
-    "#38bdf8", // sky
-    "#f472b6", // pink
-    "#fb923c", // orange
-    "#a78bfa", // violet
-    "#34d399", // emerald
-    "#facc15", // yellow
-    "#f87171", // red
+  "#bef264", // lime
+  "#38bdf8", // sky
+  "#f472b6", // pink
+  "#fb923c", // orange
+  "#a78bfa", // violet
+  "#34d399", // emerald
+  "#facc15", // yellow
+  "#f87171", // red
 ];
 
 interface SegmentData {
-    name: string;
-    value: number; // dollars
-    color: string;
-    percent: number;
+  name: string;
+  value: number; // dollars
+  color: string;
+  percent: number;
 }
 
-export function CategoryBreakdown() {
-    const now = new Date();
-    const { categories, loading: catLoading } = useSpendingByCategory(
-        now.getFullYear(),
-        now.getMonth() + 1
-    );
-    const { budget, loading: budgetLoading } = useBudget();
-    const [activeTab, setActiveTab] = useState<"expenses" | "budget">("expenses");
+interface CategoryBreakdownProps {
+  monthDate: Date;
+}
 
-    const loading = catLoading || budgetLoading;
+function formatCurrency(value: number) {
+  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
 
-    // Build segment data from category spending
-    const segments: SegmentData[] = useMemo(() => {
-        if (activeTab === "expenses") {
-            const total = categories.reduce((s, c) => s + c.total, 0);
-            return categories
-                .filter((c) => c.total > 0)
-                .sort((a, b) => b.total - a.total)
-                .map((c, i) => ({
-                    name: c.categoryName || "Other",
-                    value: centsToDollars(c.total),
-                    color: c.categoryColor || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
-                    percent: total > 0 ? (c.total / total) * 100 : 0,
-                }));
-        } else {
-            // Budget tab - show budgeted amounts
-            if (!budget) return [];
-            const allCats = [
-                ...budget.categories.fixed,
-                ...budget.categories.variable,
-                ...budget.categories.financial,
-            ].filter((c) => c.budgeted > 0);
+export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
+  const { categories, loading: catLoading } = useSpendingByCategory(
+    monthDate.getFullYear(),
+    monthDate.getMonth() + 1
+  );
+  const { budget, loading: budgetLoading } = useBudget(monthDate);
+  const [activeTab, setActiveTab] = useState<"expenses" | "budget">("expenses");
 
-            const total = allCats.reduce((s, c) => s + c.budgeted, 0);
-            return allCats
-                .sort((a, b) => b.budgeted - a.budgeted)
-                .map((c, i) => ({
-                    name: c.category.name,
-                    value: centsToDollars(c.budgeted),
-                    color: c.category.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
-                    percent: total > 0 ? (c.budgeted / total) * 100 : 0,
-                }));
-        }
-    }, [categories, budget, activeTab]);
+  const loading = catLoading || budgetLoading;
 
-    const totalValue = segments.reduce((s, seg) => s + seg.value, 0);
+  const segments: SegmentData[] = useMemo(() => {
+    if (activeTab === "expenses") {
+      const total = categories.reduce((sum, category) => sum + category.total, 0);
 
-    // SVG donut params
-    const size = 200;
-    const cx = size / 2;
-    const cy = size / 2;
-    const outerR = 85;
-    const innerR = 55;
-    const gapAngle = 0.04; // radians gap between segments
-
-    // Build donut arcs
-    const arcs = useMemo(() => {
-        if (segments.length === 0) return [];
-        const totalAngle = 2 * Math.PI - segments.length * gapAngle;
-        let current = -Math.PI / 2; // start at top
-
-        return segments.map((seg) => {
-            const angle = (seg.percent / 100) * totalAngle;
-            const startAngle = current + gapAngle / 2;
-            const endAngle = startAngle + angle;
-            current = endAngle + gapAngle / 2;
-
-            // Arc path using SVG A command
-            const x1 = cx + outerR * Math.cos(startAngle);
-            const y1 = cy + outerR * Math.sin(startAngle);
-            const x2 = cx + outerR * Math.cos(endAngle);
-            const y2 = cy + outerR * Math.sin(endAngle);
-            const x3 = cx + innerR * Math.cos(endAngle);
-            const y3 = cy + innerR * Math.sin(endAngle);
-            const x4 = cx + innerR * Math.cos(startAngle);
-            const y4 = cy + innerR * Math.sin(startAngle);
-
-            const largeArc = angle > Math.PI ? 1 : 0;
-
-            const d = [
-                `M ${x1} ${y1}`,
-                `A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2} ${y2}`,
-                `L ${x3} ${y3}`,
-                `A ${innerR} ${innerR} 0 ${largeArc} 0 ${x4} ${y4}`,
-                `Z`,
-            ].join(" ");
-
-            return { ...seg, d };
-        });
-    }, [segments, cx, cy, outerR, innerR, gapAngle]);
-
-    if (loading) {
-        return (
-            <div className="glass-card p-6 min-h-[400px] flex items-center justify-center">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#bef264]" />
-            </div>
-        );
+      return categories
+        .filter((category) => category.total > 0)
+        .sort((left, right) => right.total - left.total)
+        .map((category, index) => ({
+          name: category.categoryName || "Other",
+          value: centsToDollars(category.total),
+          color: category.categoryColor || FALLBACK_COLORS[index % FALLBACK_COLORS.length],
+          percent: total > 0 ? (category.total / total) * 100 : 0,
+        }));
     }
 
+    if (!budget) {
+      return [];
+    }
+
+    const allCategories = [
+      ...budget.categories.fixed,
+      ...budget.categories.variable,
+      ...budget.categories.financial,
+    ].filter((category) => category.budgeted > 0);
+
+    const total = allCategories.reduce((sum, category) => sum + category.budgeted, 0);
+
+    return allCategories
+      .sort((left, right) => right.budgeted - left.budgeted)
+      .map((category, index) => ({
+        name: category.category.name,
+        value: centsToDollars(category.budgeted),
+        color: category.category.color || FALLBACK_COLORS[index % FALLBACK_COLORS.length],
+        percent: total > 0 ? (category.budgeted / total) * 100 : 0,
+      }));
+  }, [categories, budget, activeTab]);
+
+  const displaySegments = useMemo(() => {
+    const maxVisibleSegments = 4;
+    return segments.slice(0, maxVisibleSegments);
+  }, [segments]);
+
+  const othersSegment = useMemo(() => {
+    if (segments.length <= 4) {
+      return null;
+    }
+
+    const remainingSegments = segments.slice(4);
+
+    return {
+      name: "Others",
+      value: remainingSegments.reduce((sum, segment) => sum + segment.value, 0),
+      color: "rgba(148, 163, 184, 0.72)",
+      percent: remainingSegments.reduce((sum, segment) => sum + segment.percent, 0),
+    } satisfies SegmentData;
+  }, [segments]);
+
+  const totalValue = segments.reduce((sum, segment) => sum + segment.value, 0);
+
+  const size = 186;
+  const cx = size / 2;
+  const cy = size / 2;
+  const outerR = 73;
+  const innerR = 63;
+  const gapAngle = displaySegments.length > 1 ? 0.026 : 0;
+
+  const arcs = useMemo(() => {
+    if (displaySegments.length === 0) {
+      return [];
+    }
+
+    const totalAngle = 2 * Math.PI - displaySegments.length * gapAngle;
+    let current = -Math.PI / 2;
+
+    return displaySegments.map((segment) => {
+      const angle = (segment.percent / 100) * totalAngle;
+      const startAngle = current + gapAngle / 2;
+      const endAngle = startAngle + angle;
+      current = endAngle + gapAngle / 2;
+
+      const x1 = cx + outerR * Math.cos(startAngle);
+      const y1 = cy + outerR * Math.sin(startAngle);
+      const x2 = cx + outerR * Math.cos(endAngle);
+      const y2 = cy + outerR * Math.sin(endAngle);
+      const x3 = cx + innerR * Math.cos(endAngle);
+      const y3 = cy + innerR * Math.sin(endAngle);
+      const x4 = cx + innerR * Math.cos(startAngle);
+      const y4 = cy + innerR * Math.sin(startAngle);
+      const largeArc = angle > Math.PI ? 1 : 0;
+
+      const d = [
+        `M ${x1} ${y1}`,
+        `A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2} ${y2}`,
+        `L ${x3} ${y3}`,
+        `A ${innerR} ${innerR} 0 ${largeArc} 0 ${x4} ${y4}`,
+        "Z",
+      ].join(" ");
+
+      return { ...segment, d };
+    });
+  }, [displaySegments, cx, cy, outerR, innerR, gapAngle]);
+
+  if (loading) {
     return (
-        <div className="glass-card p-6 glass-hover hover:shadow-[0_0_20px_rgba(255,255,255,0.1)] flex flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-5">
-                <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
-                    Category Breakdown
-                </h3>
-            </div>
-
-            {/* Tab toggle */}
-            <div className="relative flex gap-0 border-b border-white/5 mb-6">
-                {(["expenses", "budget"] as const).map((tab) => (
-                    <button
-                        key={tab}
-                        onClick={() => setActiveTab(tab)}
-                        className={`px-4 py-2 text-sm font-medium transition-colors duration-500 ease-out relative ${activeTab === tab ? "text-white" : "text-[#9ca3af] hover:text-white/70"
-                            }`}
-                    >
-                        {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                    </button>
-                ))}
-                {/* Animated underline */}
-                <div
-                    className="absolute bottom-0 h-[2px] bg-[#bef264] transition-all duration-500 ease-out"
-                    style={{
-                        left: activeTab === "expenses" ? 0 : "50%",
-                        width: "50%",
-                    }}
-                />
-            </div>
-
-            {/* Donut chart */}
-            <div className="flex justify-center mb-6">
-                <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-                    {arcs.length > 0 ? (
-                        arcs.map((arc, i) => (
-                            <path
-                                key={i}
-                                d={arc.d}
-                                fill={arc.color}
-                                strokeLinecap="round"
-                                className="transition-opacity duration-300 hover:opacity-80"
-                            />
-                        ))
-                    ) : (
-                        <circle
-                            cx={cx}
-                            cy={cy}
-                            r={(outerR + innerR) / 2}
-                            fill="none"
-                            stroke="rgba(255,255,255,0.05)"
-                            strokeWidth={outerR - innerR}
-                        />
-                    )}
-                    {/* Center text */}
-                    <text
-                        x={cx}
-                        y={cy - 6}
-                        textAnchor="middle"
-                        fill="white"
-                        fontSize={22}
-                        fontWeight="bold"
-                        fontFamily="inherit"
-                    >
-                        ${totalValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                    </text>
-                    <text
-                        x={cx}
-                        y={cy + 14}
-                        textAnchor="middle"
-                        fill="#9ca3af"
-                        fontSize={10}
-                        fontFamily="inherit"
-                        style={{ textTransform: "uppercase", letterSpacing: "0.1em" }}
-                    >
-                        TOTAL {activeTab === "expenses" ? "SPENT" : "BUDGETED"}
-                    </text>
-                </svg>
-            </div>
-
-            {/* Legend */}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-auto">
-                {segments.slice(0, 6).map((seg, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <div
-                                className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: seg.color }}
-                            />
-                            <span className="text-[#9ca3af] truncate text-xs">{seg.name}</span>
-                        </div>
-                        <span className="text-white font-medium text-xs tabular-nums ml-2">
-                            ${seg.value.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                        </span>
-                    </div>
-                ))}
-            </div>
-        </div>
+      <div className="glass-card flex min-h-[400px] items-center justify-center p-6">
+        <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-[#bef264]" />
+      </div>
     );
+  }
+
+  const summaryLabel = activeTab === "expenses" ? "Spent this month" : "Budget this month";
+
+  return (
+    <div className="glass-card flex min-h-[400px] flex-col overflow-hidden p-0">
+      <div className="border-b border-white/8 px-6 py-6">
+        <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
+          Category Breakdown
+        </h3>
+      </div>
+
+      <div className="px-0 pb-5 pt-2">
+        <div className="relative grid grid-cols-2 border-b border-white/8">
+          {(["expenses", "budget"] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-6 py-3.5 text-center text-[14px] font-medium tracking-[0.01em] transition-colors duration-500 ease-out ${
+                activeTab === tab ? "text-white" : "text-white/72 hover:text-white"
+              }`}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+          <div
+            className="pointer-events-none absolute bottom-0 h-[3px] bg-white transition-all duration-500 ease-out"
+            style={{
+              left: activeTab === "expenses" ? 0 : "50%",
+              width: "50%",
+            }}
+          />
+        </div>
+
+        <div className="flex flex-col items-center px-6 pt-8">
+          <div className="relative flex items-center justify-center">
+            <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
+              <circle
+                cx={cx}
+                cy={cy}
+                r={(outerR + innerR) / 2}
+                fill="none"
+                stroke="rgba(255,255,255,0.07)"
+                strokeWidth={outerR - innerR}
+              />
+              {arcs.map((arc) => (
+                <path
+                  key={arc.name}
+                  d={arc.d}
+                  fill={arc.color}
+                  strokeLinecap="round"
+                  className="transition-opacity duration-300 hover:opacity-85"
+                />
+              ))}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <p className="text-[32px] font-light leading-none tracking-[-0.04em] text-white">
+                {formatCurrency(totalValue)}
+              </p>
+              <p className="mt-1.5 text-[12px] text-white/78">{summaryLabel}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 px-6">
+          <div className="overflow-hidden rounded-[20px] border border-white/10 bg-[#090909] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            {displaySegments.length > 0 ? (
+              [...displaySegments, ...(othersSegment ? [othersSegment] : [])].map((segment, index) => (
+                <div
+                  key={`${segment.name}-${index}`}
+                  className={`flex items-center gap-3 px-4 py-3 ${
+                    index === 0 ? "" : "border-t border-white/6"
+                  }`}
+                >
+                  <div
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: segment.color }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-4">
+                      <p className="min-w-0 truncate text-[14px] tracking-[-0.02em] text-white">
+                        <span className="font-medium">{segment.name}</span>
+                        <span className="text-white/68">
+                          {" "}
+                          · {segment.percent.toFixed(segment.percent >= 10 ? 0 : 1)}% of{" "}
+                          {activeTab === "expenses" ? "expenses" : "budget"}
+                        </span>
+                      </p>
+                      <div className="shrink-0 text-right text-[15px] font-medium tracking-[-0.02em] text-white">
+                        {formatCurrency(segment.value)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="px-6 py-10 text-center text-sm text-[#9ca3af]">
+                No categories to show for this month.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

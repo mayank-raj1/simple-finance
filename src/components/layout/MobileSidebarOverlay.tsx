@@ -5,26 +5,12 @@ import { usePathname } from 'next/navigation';
 import { useLayout } from '@/contexts/LayoutContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import {
-  X,
-  LayoutDashboard,
-  Wallet,
-  ArrowLeftRight,
-  FolderOpen,
-  Tag,
-  Settings,
-  Upload,
-  Bot,
-} from 'lucide-react';
+import { X, FolderOpen, Tag, Settings, Upload } from 'lucide-react';
 
 const quickNavItems = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Budget', href: '/budget', icon: Wallet },
-  { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
   { name: 'Import CSV', href: '/transactions/import', icon: Upload },
   { name: 'Categories', href: '/settings/categories', icon: FolderOpen },
   { name: 'Tags', href: '/tags', icon: Tag },
-  { name: 'AI Assistant', href: '/chat', icon: Bot },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -45,15 +31,18 @@ export function MobileSidebarOverlay() {
       />
 
       {/* Sidebar */}
-      <aside className="lg:hidden fixed inset-y-0 left-0 w-[300px] max-w-[80vw] bg-container z-50 flex flex-col shadow-xl animate-in slide-in-from-left duration-300">
+      <aside className="lg:hidden fixed inset-y-0 left-0 z-50 flex w-[300px] max-w-[82vw] flex-col border-r border-white/10 bg-container/95 shadow-xl backdrop-blur-xl animate-in slide-in-from-left duration-300">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 h-14 border-b border-tertiary shrink-0">
-          <h2 className="text-lg font-semibold text-primary">Menu</h2>
+        <div className="flex h-14 items-center justify-between border-b border-tertiary px-4 shrink-0">
+          <div>
+            <h2 className="text-lg font-semibold text-primary">More</h2>
+            <p className="text-xs text-secondary">Secondary sections</p>
+          </div>
           <Button
             variant="ghost"
             size="icon"
             onClick={closeMobileSidebar}
-            className="h-10 w-10 rounded-lg"
+            className="h-10 w-10 rounded-full"
           >
             <X className="h-5 w-5" />
           </Button>
@@ -61,6 +50,9 @@ export function MobileSidebarOverlay() {
 
         {/* Navigation */}
         <div className="flex-1 overflow-y-auto px-3 py-3">
+          <div className="mb-2 px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-secondary">
+            Secondary
+          </div>
           <div className="space-y-1">
             {quickNavItems.map((item) => {
               const isActive =

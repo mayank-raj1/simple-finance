@@ -1,217 +1,235 @@
 "use client";
 
-import { useRef, useState, useCallback, useMemo, useEffect } from "react";
-import * as d3 from "d3";
-import { useAuth } from "@/contexts/AuthContext";
-import { useIncome } from "@/lib/hooks/useIncome";
-import { getTransactions } from "@/lib/services/transactionService";
-import { Transaction } from "@/lib/types/transaction";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+    Area,
+    AreaChart,
+    CartesianGrid,
+    ReferenceDot,
+    ReferenceLine,
+    XAxis,
+    YAxis,
+} from "recharts";
+import type { ValueType } from "recharts/types/component/DefaultTooltipContent";
+import {
+    ChartConfig,
+    ChartContainer,
+    ChartTooltip,
+    ChartTooltipContent,
+} from "@/components/ui/chart";
 import { centsToDollars } from "@/lib/utils/money";
+import { PacingChartPoint } from "./pacingGraphData";
+import { usePacingGraphData } from "./usePacingGraphData";
 
-// ── Types ──────────────────────────────────────────────────
-
-interface DailyPoint {
-    day: number;
-    date: Date;
-    dailySpend: number; // dollars
-    cumulative: number; // dollars
+interface PacingGraphProps {
+    monthDate: Date;
 }
 
-// ── Hook: build daily cumulative spend array ───────────────
-
-function useDailySpend(year: number, month: number) {
-    const { user } = useAuth();
-    const [points, setPoints] = useState<DailyPoint[]>([]);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        async function fetch() {
-            if (!user) return;
-            try {
-                const start = new Date(year, month - 1, 1);
-                const end = new Date(year, month, 0, 23, 59, 59);
-                const txns = await getTransactions(
-                    user.uid,
-                    { startDate: start, endDate: end, type: "expense" },
-                    10000
-                );
-
-                const daysInMonth = new Date(year, month, 0).getDate();
-                const today = new Date();
-                const maxDay =
-                    year === today.getFullYear() && month === today.getMonth() + 1
-                        ? today.getDate()
-                        : daysInMonth;
-
-                // Bucket spend by day
-                const buckets: number[] = new Array(daysInMonth).fill(0);
-                txns.forEach((t: Transaction) => {
-                    const d = t.date.toDate();
-                    const dayIndex = d.getDate() - 1;
-                    if (dayIndex >= 0 && dayIndex < daysInMonth) {
-                        buckets[dayIndex] += centsToDollars(t.amount);
-                    }
-                });
-
-                let cum = 0;
-                const result: DailyPoint[] = [];
-                for (let i = 0; i < maxDay; i++) {
-                    cum += buckets[i];
-                    result.push({
-                        day: i + 1,
-                        date: new Date(year, month - 1, i + 1),
-                        dailySpend: Math.round(buckets[i] * 100) / 100,
-                        cumulative: Math.round(cum * 100) / 100,
-                    });
-                }
-                setPoints(result);
-            } catch (err) {
-                console.error("Failed to build daily spend:", err);
-            } finally {
-                setLoading(false);
-            }
-        }
-        fetch();
-    }, [user, year, month]);
-
-    return { points, loading };
+interface ChartInteractionState {
+    activeLabel?: string | number;
+    activePayload?: Array<{ payload?: PacingChartPoint }>;
+    isTooltipActive?: boolean;
 }
 
-// ── Main Component ─────────────────────────────────────────
+const TOOLTIP_ORDER: Record<string, number> = {
+    currentDailySpendCents: 0,
+    currentCumulativeCents: 1,
+    previousCumulativeCents: 2,
+};
 
-export function PacingGraph() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
-    const daysInMonth = new Date(year, month, 0).getDate();
+function isTouchCapableDevice(): boolean {
+    if (typeof window === "undefined") {
+        return false;
+    }
 
-    const { income } = useIncome();
-    const budgetLimit = centsToDollars(income?.amount || 0);
-    const { points, loading } = useDailySpend(year, month);
-
-    const svgRef = useRef<SVGSVGElement>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const [dims, setDims] = useState({ w: 800, h: 320 });
-    const [hoverDay, setHoverDay] = useState<number | null>(null);
-    const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-    // Resize observer
-    useEffect(() => {
-        const el = containerRef.current;
-        if (!el) return;
-        const ro = new ResizeObserver((entries) => {
-            const { width } = entries[0].contentRect;
-            setDims({ w: width, h: Math.min(320, width * 0.4) });
-        });
-        ro.observe(el);
-        return () => ro.disconnect();
-    }, []);
-
-    // Margins
-    const margin = { top: 20, right: 24, bottom: 32, left: 0 };
-    const innerW = dims.w - margin.left - margin.right;
-    const innerH = dims.h - margin.top - margin.bottom;
-
-    // Scales
-    const xScale = useMemo(
-        () => d3.scaleLinear().domain([1, daysInMonth]).range([0, innerW]),
-        [daysInMonth, innerW]
+    return (
+        window.matchMedia("(pointer: coarse)").matches ||
+        navigator.maxTouchPoints > 0
     );
+}
 
-    const maxSpend = useMemo(
-        () => Math.max(budgetLimit * 1.2, ...points.map((p) => p.cumulative)),
-        [budgetLimit, points]
-    );
+function formatWholeCurrency(cents: number): string {
+    return `$${centsToDollars(cents).toLocaleString("en-US", {
+        maximumFractionDigits: 0,
+    })}`;
+}
 
-    const yScale = useMemo(
-        () => d3.scaleLinear().domain([0, maxSpend]).range([innerH, 0]),
-        [maxSpend, innerH]
-    );
+function formatDetailedCurrency(cents: number): string {
+    return `$${centsToDollars(cents).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}`;
+}
 
-    // Path generators
-    const line = useMemo(
-        () =>
-            d3
-                .line<DailyPoint>()
-                .x((d) => xScale(d.day))
-                .y((d) => yScale(d.cumulative))
-                .curve(d3.curveCatmullRom.alpha(0.5)),
-        [xScale, yScale]
-    );
+function getActivePoint(state?: ChartInteractionState): PacingChartPoint | null {
+    const payloadEntry = state?.activePayload?.find((entry) => entry.payload);
+    return payloadEntry?.payload ?? null;
+}
 
-    const area = useMemo(
-        () =>
-            d3
-                .area<DailyPoint>()
-                .x((d) => xScale(d.day))
-                .y0(innerH)
-                .y1((d) => yScale(d.cumulative))
-                .curve(d3.curveCatmullRom.alpha(0.5)),
-        [xScale, yScale, innerH]
-    );
-
-    // Find the crossover point (where cumulative crosses budget)
-    const crossoverDay = useMemo(() => {
-        for (let i = 1; i < points.length; i++) {
-            if (points[i].cumulative > budgetLimit && points[i - 1].cumulative <= budgetLimit) {
-                return i + 1;
-            }
-        }
+function getPointFromLabel(
+    activeLabel: string | number | undefined,
+    chartData: readonly PacingChartPoint[]
+): PacingChartPoint | null {
+    if (activeLabel === undefined) {
         return null;
-    }, [points, budgetLimit]);
+    }
 
-    // Split points for under/over budget coloring
-    const { underPoints, overPoints } = useMemo(() => {
-        if (!crossoverDay || crossoverDay > points.length) {
-            const isOver = points.length > 0 && points[points.length - 1].cumulative > budgetLimit;
-            return isOver
-                ? { underPoints: [] as DailyPoint[], overPoints: points }
-                : { underPoints: points, overPoints: [] as DailyPoint[] };
+    const normalizedLabel =
+        typeof activeLabel === "number"
+            ? String(activeLabel).padStart(2, "0")
+            : activeLabel;
+
+    return chartData.find((point) => point.dayLabel === normalizedLabel) ?? null;
+}
+
+function getInteractionPoint(
+    state: ChartInteractionState | undefined,
+    chartData: readonly PacingChartPoint[]
+): PacingChartPoint | null {
+    // Recharts hover is most reliable when keyed by the active x-axis label.
+    return (
+        getPointFromLabel(state?.activeLabel, chartData) ??
+        getActivePoint(state)
+    );
+}
+
+function isInspectablePoint(
+    point: PacingChartPoint | null,
+    isCurrentMonth: boolean,
+    currentLastDay: number | null
+): point is PacingChartPoint {
+    if (!point) {
+        return false;
+    }
+
+    if (!isCurrentMonth || currentLastDay === null) {
+        return true;
+    }
+
+    return point.day <= currentLastDay;
+}
+
+export function PacingGraph({ monthDate }: PacingGraphProps) {
+    const { data, loading, error } = usePacingGraphData(monthDate);
+    const chartRootRef = useRef<HTMLDivElement>(null);
+    const chartId = useId().replace(/:/g, "");
+    const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+    const [lockedDay, setLockedDay] = useState<number | null>(null);
+    const [interactionResetKey, setInteractionResetKey] = useState(0);
+    const isTouchDevice = isTouchCapableDevice();
+
+    useEffect(() => {
+        if (!isTouchDevice || lockedDay === null) {
+            return;
         }
-        // We need to interpolate the exact crossover x position
-        const under = points.slice(0, crossoverDay);
-        const over = points.slice(crossoverDay - 1); // overlap at the cross point
-        return { underPoints: under, overPoints: over };
-    }, [points, crossoverDay, budgetLimit]);
 
-    // Hovered point data
-    const hoveredPoint = hoverDay ? points.find((p) => p.day === hoverDay) : null;
-    const totalSpent = points.length > 0 ? points[points.length - 1].cumulative : 0;
-    const displaySpent = hoveredPoint ? hoveredPoint.cumulative : totalSpent;
-    const safeToSpend = Math.max(0, budgetLimit - displaySpent);
-    const isOverBudget = displaySpent > budgetLimit;
+        // Touch taps stay locked until the user taps outside the chart.
+        const handlePointerDown = (event: PointerEvent) => {
+            const target = event.target;
 
-    // Mouse handlers
-    const handleMouseMove = useCallback(
-        (e: React.MouseEvent<SVGSVGElement>) => {
-            const svg = svgRef.current;
-            if (!svg || points.length === 0) return;
-            const rect = svg.getBoundingClientRect();
-            const x = e.clientX - rect.left - margin.left;
-            const day = Math.round(xScale.invert(x));
-            const clampedDay = Math.max(1, Math.min(day, points.length));
-            setHoverDay(clampedDay);
-            setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-        },
-        [points, xScale, margin.left]
+            if (!(target instanceof Node)) {
+                return;
+            }
+
+            if (chartRootRef.current && !chartRootRef.current.contains(target)) {
+                setLockedDay(null);
+                setInteractionResetKey((current) => current + 1);
+            }
+        };
+
+        document.addEventListener("pointerdown", handlePointerDown);
+
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+        };
+    }, [isTouchDevice, lockedDay]);
+
+    const activeDay = lockedDay ?? hoveredDay;
+
+    const activePoint = useMemo(() => {
+        if (!data || activeDay === null) {
+            return null;
+        }
+
+        return data.chartData.find((point) => point.day === activeDay) ?? null;
+    }, [activeDay, data]);
+
+    const monthLabel = monthDate.toLocaleString("en-US", { month: "long" });
+    const previousMonthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1);
+    const previousMonthLabel = previousMonthDate.toLocaleString("en-US", { month: "long" });
+
+    const currentSeriesColor = data?.summary.isOverBudget ? "#ef4444" : "#bef264";
+
+    const chartConfig = useMemo(
+        () =>
+            ({
+                currentDailySpendCents: {
+                    label: "Daily spend",
+                    color: currentSeriesColor,
+                },
+                currentCumulativeCents: {
+                    label: "Running total",
+                    color: currentSeriesColor,
+                },
+                previousCumulativeCents: {
+                    label: "Last month total",
+                    color: "#9ca3af",
+                },
+                limit: {
+                    label: "Limit",
+                    color: "rgba(255,255,255,0.22)",
+                },
+            }) satisfies ChartConfig,
+        [currentSeriesColor]
     );
 
-    const handleMouseLeave = useCallback(() => {
-        setHoverDay(null);
-    }, []);
+    const helperToneClass =
+        data?.summary.helperTone === "negative"
+            ? "text-[#ef4444]"
+            : data?.summary.helperTone === "positive"
+                ? "text-[#bef264]"
+                : "text-[#9ca3af]";
+    const headlineToneClass = data?.summary.isOverBudget ? "text-[#ef4444]" : "text-[#bef264]";
 
-    // X-axis ticks
-    const xTicks = useMemo(() => {
-        const ticks = [1];
-        const step = Math.ceil(daysInMonth / 4);
-        for (let i = step; i < daysInMonth; i += step) ticks.push(i);
-        if (ticks[ticks.length - 1] !== daysInMonth) ticks.push(daysInMonth);
-        return ticks;
-    }, [daysInMonth]);
+    const handleChartMove = (state: ChartInteractionState) => {
+        if (!data || isTouchDevice || lockedDay !== null) {
+            return;
+        }
 
-    const monthName = new Date(year, month - 1).toLocaleString("en-US", {
-        month: "long",
-    });
+        const point = state.isTooltipActive
+            ? getInteractionPoint(state, data.chartData)
+            : null;
+        setHoveredDay(
+            isInspectablePoint(point, data.isCurrentMonth, data.currentLastDay)
+                ? point.day
+                : null
+        );
+    };
+
+    const handleChartLeave = () => {
+        if (!isTouchDevice && lockedDay === null) {
+            setHoveredDay(null);
+        }
+    };
+
+    const handleChartClick = (state: ChartInteractionState) => {
+        if (!data || !isTouchDevice) {
+            return;
+        }
+
+        const point = getInteractionPoint(state, data.chartData);
+        if (!isInspectablePoint(point, data.isCurrentMonth, data.currentLastDay)) {
+            return;
+        }
+
+        if (lockedDay === point.day) {
+            setLockedDay(null);
+            setInteractionResetKey((current) => current + 1);
+            return;
+        }
+
+        setLockedDay(point.day);
+    };
 
     if (loading) {
         return (
@@ -221,201 +239,252 @@ export function PacingGraph() {
         );
     }
 
+    if (error || !data) {
+        return (
+            <div className="glass-card p-8 min-h-[320px] flex items-center justify-center">
+                <p className="text-sm text-[#9ca3af]">Unable to load pacing data.</p>
+            </div>
+        );
+    }
+
     return (
-        <div className="glass-card p-6 sm:p-8 glass-hover hover:shadow-[0_0_20px_rgba(255,255,255,0.1)]">
-            {/* Header */}
-            <div className="flex items-start justify-between mb-6">
+        <div className="glass-card p-6 sm:p-8" ref={chartRootRef}>
+            <div className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <p className="text-xs uppercase tracking-[0.2em] text-[#9ca3af] mb-2">
-                        Current Month Pacing
+                    <p className="mb-2 text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
+                        Monthly Pacing
                     </p>
                     <p
-                        className={`text-5xl sm:text-6xl font-bold tracking-tight ${isOverBudget ? "text-[#ef4444]" : "text-[#bef264]"
-                            }`}
+                        className={`text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl ${headlineToneClass}`}
                     >
-                        ${displaySpent.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                        {formatWholeCurrency(data.summary.totalSpentCents)}
                     </p>
-                    {isOverBudget && (
-                        <span className="inline-block mt-2 px-3 py-1 rounded-full border border-[#ef4444]/40 text-[#ef4444] text-xs font-medium">
-                            Over Budget
-                        </span>
-                    )}
-                    {!isOverBudget && budgetLimit > 0 && (
-                        <p className="text-sm text-[#9ca3af] mt-2">
-                            <span className="text-[#bef264] font-medium">
-                                ${safeToSpend.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                    {data.summary.helperLabel && data.summary.helperValueCents !== null && (
+                        <p className="mt-2 text-sm text-[#9ca3af]">
+                            <span className={`font-medium ${helperToneClass}`}>
+                                {formatWholeCurrency(data.summary.helperValueCents)}
                             </span>{" "}
-                            safe to spend
+                            {data.summary.helperLabel}
                         </p>
                     )}
                 </div>
-                <div className="text-right text-sm text-[#9ca3af]">
-                    <p>{monthName} {year}</p>
-                    {hoverDay && (
-                        <p className="text-white font-medium">Day {hoverDay}</p>
-                    )}
+                <div className="text-left text-sm text-[#9ca3af] lg:text-right">
+                    <div className="mt-3 flex flex-wrap items-center gap-4 text-xs lg:justify-end">
+                        <span className="inline-flex items-center gap-2">
+                            <span
+                                className="h-px w-5 rounded-full"
+                                style={{ backgroundColor: currentSeriesColor }}
+                            />
+                            {monthLabel}
+                        </span>
+                        {data.hasPreviousMonthData && (
+                            <span className="inline-flex items-center gap-2">
+                                <span className="h-px w-5 border-t-2 border-dashed border-[#9ca3af]/80" />
+                                {previousMonthLabel}
+                            </span>
+                        )}
+                    </div>
                 </div>
             </div>
 
-            {/* Chart */}
-            <div ref={containerRef} className="w-full">
-                <svg
-                    ref={svgRef}
-                    width={dims.w}
-                    height={dims.h}
-                    className="overflow-visible cursor-crosshair"
-                    onMouseMove={handleMouseMove}
-                    onMouseLeave={handleMouseLeave}
+            <ChartContainer
+                key={`${monthDate.getFullYear()}-${monthDate.getMonth()}-${interactionResetKey}`}
+                id={`overview-pacing-${chartId}`}
+                config={chartConfig}
+                className="h-[220px] w-full sm:h-[260px] lg:h-[300px]"
+            >
+                <AreaChart
+                    data={data.chartData}
+                    margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
+                    onMouseMove={handleChartMove}
+                    onMouseLeave={handleChartLeave}
+                    onClick={isTouchDevice ? handleChartClick : undefined}
                 >
                     <defs>
-                        {/* Green gradient (under budget) */}
-                        <linearGradient id="aero-green-fill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#bef264" stopOpacity={0.25} />
-                            <stop offset="100%" stopColor="#bef264" stopOpacity={0.02} />
-                        </linearGradient>
-                        {/* Red gradient (over budget) */}
-                        <linearGradient id="aero-red-fill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#ef4444" stopOpacity={0.3} />
-                            <stop offset="100%" stopColor="#ef4444" stopOpacity={0.02} />
+                        <linearGradient id={`${chartId}-current-fill`} x1="0" y1="0" x2="0" y2="1">
+                            <stop
+                                offset="5%"
+                                stopColor="var(--color-currentCumulativeCents)"
+                                stopOpacity={0.35}
+                            />
+                            <stop
+                                offset="95%"
+                                stopColor="var(--color-currentCumulativeCents)"
+                                stopOpacity={0.04}
+                            />
                         </linearGradient>
                     </defs>
 
-                    <g transform={`translate(${margin.left}, ${margin.top})`}>
-                        {/* Budget line */}
-                        {budgetLimit > 0 && (
-                            <>
-                                <line
-                                    x1={0}
-                                    x2={innerW}
-                                    y1={yScale(budgetLimit)}
-                                    y2={yScale(budgetLimit)}
-                                    stroke="rgba(255,255,255,0.2)"
-                                    strokeWidth={1}
-                                    strokeDasharray="6 4"
-                                />
-                                <text
-                                    x={4}
-                                    y={yScale(budgetLimit) - 6}
-                                    fill="#9ca3af"
-                                    fontSize={11}
-                                    fontFamily="inherit"
-                                >
-                                    ${budgetLimit.toLocaleString()} Limit
-                                </text>
-                            </>
-                        )}
+                    <CartesianGrid vertical={false} />
+                    <XAxis
+                        dataKey="dayLabel"
+                        axisLine={false}
+                        tickLine={false}
+                        minTickGap={26}
+                        tickMargin={10}
+                        tick={{ fill: "#9ca3af", fontSize: 11 }}
+                    />
+                    <YAxis hide domain={[0, data.yAxisMaxCents]} />
 
-                        {/* Area fills */}
-                        {underPoints.length > 1 && (
-                            <path
-                                d={area(underPoints) || ""}
-                                fill="url(#aero-green-fill)"
-                            />
-                        )}
-                        {overPoints.length > 1 && (
-                            <path
-                                d={area(overPoints) || ""}
-                                fill="url(#aero-red-fill)"
-                            />
-                        )}
+                    {data.summary.budgetLimitCents > 0 && (
+                        <ReferenceLine
+                            y={data.summary.budgetLimitCents}
+                            stroke="var(--color-limit)"
+                            strokeDasharray="6 4"
+                            ifOverflow="extendDomain"
+                            label={{
+                                value: `${formatWholeCurrency(data.summary.budgetLimitCents)} Limit`,
+                                position: "insideTopLeft",
+                                fill: "#9ca3af",
+                                fontSize: 11,
+                            }}
+                        />
+                    )}
 
-                        {/* Lines */}
-                        {underPoints.length > 1 && (
-                            <path
-                                d={line(underPoints) || ""}
-                                fill="none"
-                                stroke="#bef264"
+                    {/* Keep the inspected day obvious without re-enabling Recharts focus states. */}
+                    {activePoint && (
+                        <ReferenceLine
+                            x={activePoint.dayLabel}
+                            stroke="rgba(255,255,255,0.14)"
+                            strokeDasharray="4 6"
+                        />
+                    )}
+
+                    <Area
+                        dataKey="currentDailySpendCents"
+                        type="monotone"
+                        fill="transparent"
+                        stroke="transparent"
+                        strokeWidth={0}
+                        isAnimationActive={false}
+                        connectNulls
+                        activeDot={false}
+                    />
+
+                    {data.hasPreviousMonthData && (
+                        <Area
+                            dataKey="previousCumulativeCents"
+                            type="monotone"
+                            fill="transparent"
+                            stroke="var(--color-previousCumulativeCents)"
+                            strokeWidth={2}
+                            strokeDasharray="6 6"
+                            isAnimationActive={false}
+                            connectNulls
+                            dot={false}
+                            activeDot={false}
+                        />
+                    )}
+
+                    <Area
+                        dataKey="currentCumulativeCents"
+                        type="monotone"
+                        fill={`url(#${chartId}-current-fill)`}
+                        stroke="var(--color-currentCumulativeCents)"
+                        strokeWidth={2.5}
+                        isAnimationActive={false}
+                        connectNulls
+                        dot={false}
+                        activeDot={false}
+                    />
+
+                    {data.currentLastDay !== null &&
+                        activePoint?.day !== data.currentLastDay && (
+                        <ReferenceDot
+                            x={String(data.currentLastDay).padStart(2, "0")}
+                            y={data.summary.totalSpentCents}
+                            r={5}
+                            fill={currentSeriesColor}
+                            stroke="rgba(0,0,0,0.45)"
+                            strokeWidth={2}
+                            ifOverflow="extendDomain"
+                        />
+                    )}
+
+                    {activePoint?.currentCumulativeCents !== null &&
+                        activePoint?.currentCumulativeCents !== undefined && (
+                            <ReferenceDot
+                                x={activePoint.dayLabel}
+                                y={activePoint.currentCumulativeCents}
+                                r={6}
+                                fill={currentSeriesColor}
+                                stroke="#f8fafc"
                                 strokeWidth={2.5}
-                            />
-                        )}
-                        {overPoints.length > 1 && (
-                            <path
-                                d={line(overPoints) || ""}
-                                fill="none"
-                                stroke="#ef4444"
-                                strokeWidth={2.5}
+                                ifOverflow="extendDomain"
                             />
                         )}
 
-                        {/* End dot */}
-                        {points.length > 0 && (
-                            <circle
-                                cx={xScale(points[points.length - 1].day)}
-                                cy={yScale(points[points.length - 1].cumulative)}
+                    {activePoint?.previousCumulativeCents !== null &&
+                        activePoint?.previousCumulativeCents !== undefined && (
+                            <ReferenceDot
+                                x={activePoint.dayLabel}
+                                y={activePoint.previousCumulativeCents}
                                 r={5}
-                                fill={isOverBudget ? "#ef4444" : "#bef264"}
-                                stroke="rgba(0,0,0,0.4)"
+                                fill="#9ca3af"
+                                stroke="#f8fafc"
                                 strokeWidth={2}
+                                ifOverflow="extendDomain"
                             />
                         )}
 
-                        {/* X-axis ticks */}
-                        {xTicks.map((tick) => (
-                            <text
-                                key={tick}
-                                x={xScale(tick)}
-                                y={innerH + 22}
-                                fill="#9ca3af"
-                                fontSize={11}
-                                textAnchor="middle"
-                                fontFamily="inherit"
-                            >
-                                {String(tick).padStart(2, "0")}
-                            </text>
-                        ))}
+                    <ChartTooltip
+                        cursor={false}
+                        trigger={isTouchDevice ? "click" : "hover"}
+                        itemSorter={(item) =>
+                            TOOLTIP_ORDER[String(item.dataKey ?? item.name ?? "")] ?? 99
+                        }
+                        content={({ active, payload, label }) => {
+                            const point = getInteractionPoint(
+                                {
+                                activeLabel: label,
+                                activePayload: payload?.map((entry) => ({
+                                    payload: entry.payload as PacingChartPoint | undefined,
+                                })),
+                                isTooltipActive: active,
+                                },
+                                data.chartData
+                            );
 
-                        {/* Hover crosshair + tooltip */}
-                        {hoverDay && hoveredPoint && (
-                            <>
-                                <line
-                                    x1={xScale(hoverDay)}
-                                    x2={xScale(hoverDay)}
-                                    y1={0}
-                                    y2={innerH}
-                                    stroke="rgba(255,255,255,0.15)"
-                                    strokeWidth={1}
-                                    strokeDasharray="4 3"
-                                />
-                                <circle
-                                    cx={xScale(hoverDay)}
-                                    cy={yScale(hoveredPoint.cumulative)}
-                                    r={4}
-                                    fill="white"
-                                    stroke="rgba(0,0,0,0.5)"
-                                    strokeWidth={2}
-                                />
-                            </>
-                        )}
-                    </g>
-                </svg>
+                            if (
+                                !active ||
+                                !isInspectablePoint(
+                                    point,
+                                    data.isCurrentMonth,
+                                    data.currentLastDay
+                                )
+                            ) {
+                                return null;
+                            }
 
-                {/* Floating tooltip */}
-                {hoverDay && hoveredPoint && (
-                    <div
-                        className="glass-tooltip absolute pointer-events-none px-4 py-3 text-sm z-50"
-                        style={{
-                            left: Math.min(mousePos.x + 12, dims.w - 160),
-                            top: mousePos.y - 80,
+                            return (
+                                <ChartTooltipContent
+                                    active={active}
+                                    payload={payload}
+                                    label={label}
+                                    indicator="dot"
+                                    payloadSorter={(nextPayload) =>
+                                        [...nextPayload].sort(
+                                            (left, right) =>
+                                                (TOOLTIP_ORDER[
+                                                    String(left.dataKey ?? left.name ?? "")
+                                                ] ?? 99) -
+                                                (TOOLTIP_ORDER[
+                                                    String(right.dataKey ?? right.name ?? "")
+                                                ] ?? 99)
+                                        )
+                                    }
+                                    labelFormatter={(nextLabel) =>
+                                        `${monthLabel} ${nextLabel ?? ""}`
+                                    }
+                                    formatter={(value: ValueType) =>
+                                        formatDetailedCurrency(Number(value))
+                                    }
+                                />
+                            );
                         }}
-                    >
-                        <p className="text-[#9ca3af] text-xs mb-1">
-                            {monthName} {hoverDay}
-                        </p>
-                        <p className="text-white font-semibold">
-                            ${hoveredPoint.dailySpend.toLocaleString("en-US", {
-                                minimumFractionDigits: 2,
-                            })}{" "}
-                            <span className="text-[#9ca3af] font-normal">today</span>
-                        </p>
-                        <p className="text-white font-semibold">
-                            ${hoveredPoint.cumulative.toLocaleString("en-US", {
-                                minimumFractionDigits: 2,
-                            })}{" "}
-                            <span className="text-[#9ca3af] font-normal">total</span>
-                        </p>
-                    </div>
-                )}
-            </div>
+                    />
+                </AreaChart>
+            </ChartContainer>
         </div>
     );
 }

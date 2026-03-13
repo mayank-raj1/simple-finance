@@ -28,6 +28,13 @@ export function useBudget(initialMonth: Date = new Date()): UseBudgetResult {
   const [error, setError] = useState<Error | null>(null);
   const [month, setMonth] = useState<Date>(initialMonth);
 
+  useEffect(() => {
+    const nextMonth = new Date(initialMonth.getFullYear(), initialMonth.getMonth(), 1);
+    if (month.getFullYear() !== nextMonth.getFullYear() || month.getMonth() !== nextMonth.getMonth()) {
+      setMonth(nextMonth);
+    }
+  }, [initialMonth, month]);
+
   const monthKey = useMemo(() => format(month, "yyyy-MM"), [month]);
 
   const refresh = useCallback(async () => {

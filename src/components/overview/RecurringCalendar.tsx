@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRecurringTransactions } from "@/lib/hooks/useRecurringTransactions";
 import { RecurringTransaction } from "@/lib/types/recurring";
 import { centsToDollars } from "@/lib/utils/money";
@@ -14,17 +14,20 @@ interface CalendarDay {
     }>;
 }
 
-export function RecurringCalendar() {
+interface RecurringCalendarProps {
+    monthDate: Date;
+}
+
+export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
     const { recurring, loading } = useRecurringTransactions({ activeOnly: true });
     const [hoveredDay, setHoveredDay] = useState<number | null>(null);
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth(); // 0-indexed
+    const year = monthDate.getFullYear();
+    const month = monthDate.getMonth(); // 0-indexed
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-    const monthName = now.toLocaleString("en-US", { month: "short" });
+    const monthName = monthDate.toLocaleString("en-US", { month: "short" });
     const yearStr = String(year);
 
     // Get the first day of the month (0=Sun, 1=Mon, etc.)
@@ -33,7 +36,7 @@ export function RecurringCalendar() {
     const startOffset = (firstDayOfWeek + 6) % 7;
 
     // Map recurring transactions to calendar days
-    const calendarDays: CalendarDay[] = useMemo(() => {
+    const calendarDays: CalendarDay[] = (() => {
         const days: CalendarDay[] = Array.from({ length: daysInMonth }, (_, i) => ({
             day: i + 1,
             bills: [],
@@ -69,13 +72,23 @@ export function RecurringCalendar() {
         });
 
         return days;
-    }, [recurring, daysInMonth, year, month]);
+    })();
 
     // Total expected this month
     const totalExpected = calendarDays.reduce(
         (sum, d) => sum + d.bills.reduce((s, b) => s + b.amount, 0),
         0
     );
+
+    const upcomingBills = calendarDays
+        .filter((day) => day.bills.length > 0)
+        .flatMap((day) =>
+            day.bills.map((bill) => ({
+                ...bill,
+                day: day.day,
+            }))
+        )
+        .sort((a, b) => a.day - b.day);
 
     // Hovered day data
     const hoveredDayData = hoveredDay ? calendarDays[hoveredDay - 1] : null;
@@ -91,7 +104,7 @@ export function RecurringCalendar() {
     }
 
     return (
-        <div className="glass-card p-6 glass-hover hover:shadow-[0_0_20px_rgba(255,255,255,0.1)] flex flex-col relative">
+        <div className="glass-card p-6 flex flex-col relative">
             {/* Header */}
             <div className="flex items-center justify-between mb-5">
                 <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
@@ -102,8 +115,33 @@ export function RecurringCalendar() {
                 </span>
             </div>
 
+            <div className="space-y-3 sm:hidden">
+                {upcomingBills.length === 0 ? (
+                    <div className="flex h-32 items-center justify-center text-sm text-[#9ca3af]">
+                        No bills for this month
+                    </div>
+                ) : (
+                    upcomingBills.slice(0, 6).map((bill, index) => (
+                        <div
+                            key={`${bill.day}-${bill.name}-${index}`}
+                            className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3"
+                        >
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-white">{bill.name}</p>
+                                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[#9ca3af]">
+                                    Day {bill.day}
+                                </p>
+                            </div>
+                            <p className="pl-3 text-sm font-semibold text-white tabular-nums">
+                                ${bill.amount.toFixed(2)}
+                            </p>
+                        </div>
+                    ))
+                )}
+            </div>
+
             {/* Day labels */}
-            <div className="grid grid-cols-7 gap-1 mb-1">
+            <div className="mb-1 hidden grid-cols-7 gap-1 sm:grid">
                 {dayLabels.map((label, i) => (
                     <div
                         key={i}
@@ -115,7 +153,7 @@ export function RecurringCalendar() {
             </div>
 
             {/* Calendar grid */}
-            <div className="grid grid-cols-7 gap-1 flex-1">
+            <div className="hidden flex-1 grid-cols-7 gap-1 sm:grid">
                 {/* Empty cells for offset */}
                 {Array.from({ length: startOffset }).map((_, i) => (
                     <div key={`empty-${i}`} />
@@ -123,7 +161,11 @@ export function RecurringCalendar() {
 
                 {calendarDays.map((calDay) => {
                     const hasBills = calDay.bills.length > 0;
-                    const isToday = calDay.day === now.getDate();
+                    const today = new Date();
+                    const isToday =
+                        calDay.day === today.getDate() &&
+                        month === today.getMonth() &&
+                        year === today.getFullYear();
 
                     return (
                         <div
@@ -177,7 +219,7 @@ export function RecurringCalendar() {
             {/* Hover tooltip */}
             {hoveredDay && hoveredDayData && hoveredDayData.bills.length > 0 && (
                 <div
-                    className="glass-tooltip absolute px-4 py-3 text-sm z-50 pointer-events-none min-w-[140px]"
+                    className="glass-tooltip absolute z-50 hidden min-w-[140px] px-4 py-3 text-sm pointer-events-none sm:block"
                     style={{
                         left: Math.max(16, Math.min(mousePos.x - 70, 200)),
                         top: mousePos.y - 8,

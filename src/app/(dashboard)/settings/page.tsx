@@ -214,7 +214,7 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-4">
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <FileJson className="h-4 w-4 text-muted-foreground" />
@@ -227,7 +227,7 @@ export default function SettingsPage() {
               <Button
                 onClick={handleExportJSON}
                 disabled={exportingJSON}
-                className="shrink-0"
+                className="w-full shrink-0 sm:w-auto"
               >
                 {exportingJSON ? (
                   <>
@@ -245,7 +245,7 @@ export default function SettingsPage() {
 
             <Separator />
 
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
@@ -259,7 +259,7 @@ export default function SettingsPage() {
                 onClick={handleExportCSV}
                 disabled={exportingCSV}
                 variant="outline"
-                className="shrink-0"
+                className="w-full shrink-0 sm:w-auto"
               >
                 {exportingCSV ? (
                   <>
@@ -285,21 +285,21 @@ export default function SettingsPage() {
           <CardDescription>Irreversible actions</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-medium">Sign Out</p>
               <p className="text-sm text-muted-foreground">
                 Sign out of your account on this device
               </p>
             </div>
-            <Button variant="outline" onClick={() => logOut()}>
+            <Button variant="outline" onClick={() => logOut()} className="w-full sm:w-auto">
               Sign Out
             </Button>
           </div>
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-medium text-danger">Delete Account</p>
               <p className="text-sm text-muted-foreground">
@@ -312,6 +312,7 @@ export default function SettingsPage() {
                 setDeleteConfirmation("");
                 setDeleteDialogOpen(true);
               }}
+              className="w-full sm:w-auto"
             >
               Delete Account
             </Button>

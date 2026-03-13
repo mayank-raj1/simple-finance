@@ -40,8 +40,8 @@ export function ChatInput({
   };
 
   return (
-    <div className="border-t border-secondary bg-container p-4">
-      <div className="flex gap-2 items-end max-w-4xl mx-auto">
+    <div className="border-t border-secondary bg-container px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
+      <div className="mx-auto flex max-w-4xl items-end gap-2">
         <Textarea
           ref={textareaRef}
           value={message}
@@ -49,19 +49,19 @@ export function ChatInput({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          className="min-h-[60px] max-h-[200px] resize-none"
+          className="min-h-[56px] max-h-[200px] resize-none rounded-2xl"
           rows={2}
         />
         <Button
           onClick={handleSend}
           disabled={disabled || !message.trim()}
           size="icon"
-          className="h-[60px] w-[60px] flex-shrink-0"
+          className="h-14 w-14 flex-shrink-0 rounded-2xl"
         >
           <Send className="h-4 w-4" />
         </Button>
       </div>
-      <p className="text-xs text-secondary mt-2 text-center">
+      <p className="mt-2 hidden text-center text-xs text-secondary sm:block">
         Press Ctrl+Enter to send
       </p>
     </div>
