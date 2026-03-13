@@ -146,7 +146,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
 
   if (loading) {
     return (
-      <div className="glass-card flex min-h-[400px] items-center justify-center p-6">
+      <div className="glass-card flex h-full min-h-[400px] items-center justify-center p-6">
         <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-[#bef264]" />
       </div>
     );
@@ -155,7 +155,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
   const summaryLabel = activeTab === "expenses" ? "Spent this month" : "Budget this month";
 
   return (
-    <div className="glass-card flex min-h-[400px] flex-col overflow-hidden p-0">
+    <div className="glass-card flex h-full min-h-[400px] flex-col overflow-hidden p-0">
       <div className="border-b border-white/8 px-6 py-6">
         <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
           Category Breakdown

@@ -42,6 +42,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const hideMobileDock = shouldHideMobileDock(pathname);
+  const isOverviewPage = pathname === '/';
 
   useEffect(() => {
     if (!loading && !user) {
@@ -85,7 +86,11 @@ export default function DashboardLayout({
         <main
           className={`flex-1 overflow-y-auto ${hideMobileDock ? 'pb-6' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'} lg:pb-0`}
         >
-          <div className="mx-auto max-w-5xl px-4 pb-4 pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-5 sm:pb-6 sm:pt-[calc(env(safe-area-inset-top)+4.5rem)] lg:px-10 lg:py-6">
+          <div
+            className={`mx-auto w-full px-4 pb-4 pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-5 sm:pb-6 sm:pt-[calc(env(safe-area-inset-top)+4.5rem)] lg:px-10 lg:py-6 ${
+              isOverviewPage ? 'max-w-none' : 'max-w-5xl'
+            }`}
+          >
             {children}
           </div>
         </main>

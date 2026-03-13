@@ -76,14 +76,23 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* Hero: Pacing Graph */}
-      <PacingGraph key={format(selectedMonth, "yyyy-MM")} monthDate={selectedMonth} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto] lg:items-stretch">
+        <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
+          <PacingGraph key={format(selectedMonth, "yyyy-MM")} monthDate={selectedMonth} />
+        </div>
 
-      {/* Bottom 3-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <CategoryBreakdown monthDate={selectedMonth} />
-        <MerchantAnalytics monthDate={selectedMonth} />
-        <RecurringCalendar monthDate={selectedMonth} />
+        <div className="order-2 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:h-full">
+          <CategoryBreakdown monthDate={selectedMonth} />
+        </div>
+
+        <div className="order-3 grid grid-cols-1 gap-6 min-w-0 lg:col-start-1 lg:row-start-2 lg:grid-cols-2">
+          <div className="min-w-0">
+            <MerchantAnalytics monthDate={selectedMonth} />
+          </div>
+          <div className="min-w-0">
+            <RecurringCalendar monthDate={selectedMonth} />
+          </div>
+        </div>
       </div>
     </div>
   );
