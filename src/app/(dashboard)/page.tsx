@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { PacingGraph } from "@/components/overview/PacingGraph";
 import { CategoryBreakdown } from "@/components/overview/CategoryBreakdown";
+import { IncomingReviewBanner } from "@/components/overview/IncomingReviewBanner";
 import { MerchantAnalytics } from "@/components/overview/MerchantAnalytics";
 import { RecurringCalendar } from "@/components/overview/RecurringCalendar";
+import { useIncomingReviewStatus } from "@/contexts/IncomingReviewStatusContext";
 import {
   Select,
   SelectContent,
@@ -12,11 +14,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus } from "lucide-react";
-import Link from "next/link";
 import { format } from "date-fns";
 
 export default function OverviewPage() {
+  const { summary, hasPendingItems } = useIncomingReviewStatus();
   const [selectedMonth, setSelectedMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   );
@@ -40,12 +41,13 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-white">
+      {hasPendingItems && <IncomingReviewBanner summary={summary} />}
+
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 flex-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
           Overview
         </h1>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="w-[168px] shrink-0 sm:w-auto">
           <Select
             value={format(selectedMonth, "yyyy-MM")}
             onValueChange={(value) => {
@@ -55,35 +57,44 @@ export default function OverviewPage() {
               }
             }}
           >
-            <SelectTrigger className="glass-card-sm h-10 w-full border-white/10 bg-white/[0.03] px-4 text-white hover:bg-white/[0.05] sm:min-w-[180px] sm:w-auto">
+            <SelectTrigger
+              variant="dashboard"
+              className="w-[168px] sm:min-w-[180px] sm:w-auto"
+            >
               <SelectValue placeholder="Select month" />
             </SelectTrigger>
-            <SelectContent className="border-white/10 bg-[#0b0d10] text-white">
+            <SelectContent variant="dashboard">
               {monthOptions.map((option) => (
-                <SelectItem key={option.key} value={option.key} className="focus:bg-white/5">
+                <SelectItem
+                  key={option.key}
+                  value={option.key}
+                  variant="dashboard"
+                >
                   {option.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Link
-            href="/transactions/new"
-            className="glass-card-sm flex items-center justify-center gap-2 px-4 py-2 text-sm text-[#9ca3af] transition-colors duration-500 ease-out hover:text-white sm:self-auto"
-          >
-            <Plus className="w-4 h-4" />
-            New Entry
-          </Link>
         </div>
       </div>
 
-      {/* Hero: Pacing Graph */}
-      <PacingGraph key={format(selectedMonth, "yyyy-MM")} monthDate={selectedMonth} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto] lg:items-stretch">
+        <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
+          <PacingGraph key={format(selectedMonth, "yyyy-MM")} monthDate={selectedMonth} />
+        </div>
 
-      {/* Bottom 3-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <CategoryBreakdown monthDate={selectedMonth} />
-        <MerchantAnalytics monthDate={selectedMonth} />
-        <RecurringCalendar monthDate={selectedMonth} />
+        <div className="order-2 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start">
+          <CategoryBreakdown monthDate={selectedMonth} />
+        </div>
+
+        <div className="order-3 grid grid-cols-1 gap-6 min-w-0 lg:col-start-1 lg:row-start-2 lg:grid-cols-2">
+          <div className="min-w-0">
+            <MerchantAnalytics monthDate={selectedMonth} />
+          </div>
+          <div className="min-w-0">
+            <RecurringCalendar monthDate={selectedMonth} />
+          </div>
+        </div>
       </div>
     </div>
   );

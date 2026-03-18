@@ -1,37 +1,15 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { IncomingReviewStatusProvider } from '@/contexts/IncomingReviewStatusContext';
 import { LayoutProvider } from '@/contexts/LayoutContext';
-import { IconNav } from '@/components/layout/IconNav';
+import { getDashboardShellPolicy } from '@/lib/navigation';
+import { DashboardFloatingNav } from '@/components/layout/DashboardFloatingNav';
+import { DashboardOverflowMenu } from '@/components/layout/DashboardOverflowMenu';
 import { IntegratedChatSidebar } from '@/components/layout/IntegratedChatSidebar';
-import { MobileTopNav } from '@/components/layout/MobileTopNav';
-import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
-import { MobileSidebarOverlay } from '@/components/layout/MobileSidebarOverlay';
 import { Button } from '@/components/ui/button';
-
-function shouldHideMobileDock(pathname: string): boolean {
-  if (pathname.startsWith('/chat')) {
-    return true;
-  }
-
-  if (pathname === '/transactions/import' || pathname === '/transactions/new') {
-    return true;
-  }
-
-  if (pathname.startsWith('/budget/edit')) {
-    return true;
-  }
-
-  const transactionSegments = pathname.split('/').filter(Boolean);
-  return (
-    transactionSegments[0] === 'transactions' &&
-    transactionSegments.length > 1 &&
-    transactionSegments[1] !== 'import' &&
-    transactionSegments[1] !== 'new'
-  );
-}
 
 export default function DashboardLayout({
   children,
@@ -41,7 +19,7 @@ export default function DashboardLayout({
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const hideMobileDock = shouldHideMobileDock(pathname);
+  const shellPolicy = getDashboardShellPolicy(pathname);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -70,32 +48,47 @@ export default function DashboardLayout({
   }
 
   return (
-    <LayoutProvider>
-      <div className="flex min-h-dvh flex-col bg-surface lg:h-screen lg:flex-row lg:overflow-hidden">
-        {/* Mobile Top Navigation */}
-        <MobileTopNav />
-
-        {/* Mobile Sidebar Overlay */}
-        <MobileSidebarOverlay />
-
-        {/* Desktop Icon Navigation - 84px */}
-        <IconNav />
-
-        {/* Main Content Area */}
-        <main
-          className={`flex-1 overflow-y-auto ${hideMobileDock ? 'pb-6' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'} lg:pb-0`}
+    <IncomingReviewStatusProvider userId={user.uid}>
+      <LayoutProvider>
+        <div
+          className="flex min-h-dvh flex-col bg-surface lg:h-screen lg:flex-row lg:overflow-hidden"
+          style={
+            {
+              '--dashboard-shell-bottom-offset-mobile': shellPolicy.showMobileFloatingNav
+                ? 'calc(env(safe-area-inset-bottom) + 7rem)'
+                : '0px',
+              '--dashboard-shell-bottom-offset-desktop': shellPolicy.showDesktopFloatingNav
+                ? '7.5rem'
+                : '0px',
+            } as CSSProperties
+          }
         >
-          <div className="mx-auto max-w-5xl px-4 pb-4 pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-5 sm:pb-6 sm:pt-[calc(env(safe-area-inset-top)+4.5rem)] lg:px-10 lg:py-6">
-            {children}
-          </div>
-        </main>
+          {shellPolicy.showMobileOverflowFallback ? (
+            <div className="fixed right-4 top-[calc(env(safe-area-inset-top)+16px)] z-[75] lg:hidden">
+              <DashboardOverflowMenu compact side="bottom" sideOffset={12} />
+            </div>
+          ) : null}
 
-        {/* Desktop Chat Sidebar - 360px, collapsible */}
-        <IntegratedChatSidebar />
+          <main
+            className="flex-1 overflow-y-auto pb-[var(--dashboard-shell-bottom-offset-mobile)] lg:pb-[var(--dashboard-shell-bottom-offset-desktop)]"
+          >
+            <div
+              className={`mx-auto w-full px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-5 sm:pb-6 sm:pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:px-10 lg:py-6 ${
+                shellPolicy.contentWidth === 'workspace' ? 'max-w-none' : 'max-w-5xl'
+              }`}
+            >
+              {children}
+            </div>
+          </main>
 
-        {/* Mobile Bottom Navigation */}
-        <MobileBottomNav hidden={hideMobileDock} />
-      </div>
-    </LayoutProvider>
+          {shellPolicy.showDesktopAssistantRail ? <IntegratedChatSidebar /> : null}
+
+          <DashboardFloatingNav
+            showOnMobile={shellPolicy.showMobileFloatingNav}
+            showOnDesktop={shellPolicy.showDesktopFloatingNav}
+          />
+        </div>
+      </LayoutProvider>
+    </IncomingReviewStatusProvider>
   );
 }

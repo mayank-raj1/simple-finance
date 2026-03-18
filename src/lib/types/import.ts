@@ -75,6 +75,13 @@ export interface ParsedTransaction {
   ruleApplied?: boolean; // Whether a rule was applied to this transaction
   merchantDecision?: ImportMerchantDecision;
   categoryDecision?: ImportCategoryDecision;
+  reviewIssues?: ParsedTransactionReviewIssue[];
+}
+
+export interface ParsedTransactionReviewIssue {
+  field: "date" | "merchant" | "amount" | "type" | "notes";
+  message: string;
+  severity: "error" | "warning";
 }
 
 export type ImportStatus =

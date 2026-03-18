@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 
 const USER_SUBCOLLECTIONS_TO_DELETE = [
   "categories",
+  "incomingMessages",
   "importSources",
   "merchantMappings",
   "monthlyIncome",
@@ -47,6 +48,10 @@ async function deleteUserChatsAndMessages(userId: string): Promise<void> {
 
 async function deleteUserFirestoreData(userId: string): Promise<void> {
   const userDocRef = adminDb().collection("users").doc(userId);
+  const userSnapshot = await userDocRef.get();
+  const activeTokenHash =
+    (userSnapshot.data() as { incomingMessageSettings?: { activeTokenHash?: string | null } } | undefined)
+      ?.incomingMessageSettings?.activeTokenHash ?? null;
 
   for (const subcollectionName of USER_SUBCOLLECTIONS_TO_DELETE) {
     await deleteCollectionDocumentsInBatches(userDocRef.collection(subcollectionName));
@@ -54,6 +59,10 @@ async function deleteUserFirestoreData(userId: string): Promise<void> {
 
   await deleteUserChatsAndMessages(userId);
   await userDocRef.delete();
+
+  if (activeTokenHash) {
+    await adminDb().collection("incomingMessageTokens").doc(activeTokenHash).delete().catch(() => {});
+  }
 }
 
 export async function POST(request: NextRequest) {

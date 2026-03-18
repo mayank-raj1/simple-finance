@@ -4,6 +4,10 @@ import { useMemo, useState } from "react";
 import { useSpendingByCategory } from "@/lib/hooks/useSpendingByCategory";
 import { useBudget } from "@/lib/hooks/useBudget";
 import { centsToDollars } from "@/lib/utils/money";
+import {
+  DashboardSectionHeader,
+  DashboardSurface,
+} from "@/components/design-system";
 
 // Fallback colors for categories without one
 const FALLBACK_COLORS = [
@@ -80,23 +84,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
   }, [categories, budget, activeTab]);
 
   const displaySegments = useMemo(() => {
-    const maxVisibleSegments = 4;
-    return segments.slice(0, maxVisibleSegments);
-  }, [segments]);
-
-  const othersSegment = useMemo(() => {
-    if (segments.length <= 4) {
-      return null;
-    }
-
-    const remainingSegments = segments.slice(4);
-
-    return {
-      name: "Others",
-      value: remainingSegments.reduce((sum, segment) => sum + segment.value, 0),
-      color: "rgba(148, 163, 184, 0.72)",
-      percent: remainingSegments.reduce((sum, segment) => sum + segment.percent, 0),
-    } satisfies SegmentData;
+    return segments;
   }, [segments]);
 
   const totalValue = segments.reduce((sum, segment) => sum + segment.value, 0);
@@ -146,29 +134,27 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
 
   if (loading) {
     return (
-      <div className="glass-card flex min-h-[400px] items-center justify-center p-6">
+      <DashboardSurface className="min-h-[400px] items-center justify-center">
         <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-[#bef264]" />
-      </div>
+      </DashboardSurface>
     );
   }
 
   const summaryLabel = activeTab === "expenses" ? "Spent this month" : "Budget this month";
 
   return (
-    <div className="glass-card flex min-h-[400px] flex-col overflow-hidden p-0">
-      <div className="border-b border-white/8 px-6 py-6">
-        <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
-          Category Breakdown
-        </h3>
+    <DashboardSurface className="min-h-[400px] overflow-hidden" padding="none">
+      <div className="border-b border-white/[0.06] px-6 py-6">
+        <DashboardSectionHeader eyebrow="Category Breakdown" />
       </div>
 
-      <div className="px-0 pb-5 pt-2">
-        <div className="relative grid grid-cols-2 border-b border-white/8">
+      <div key={activeTab} className="animate-in fade-in-0 slide-in-from-bottom-2 px-0 pb-5 pt-2 duration-200">
+        <div className="relative grid grid-cols-2 border-b border-white/[0.06]">
           {(["expenses", "budget"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-6 py-3.5 text-center text-[14px] font-medium tracking-[0.01em] transition-colors duration-500 ease-out ${
+              className={`px-6 py-3.5 text-center text-[14px] font-medium tracking-[0.01em] transition-colors duration-200 ease-out ${
                 activeTab === tab ? "text-white" : "text-white/72 hover:text-white"
               }`}
             >
@@ -176,7 +162,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
             </button>
           ))}
           <div
-            className="pointer-events-none absolute bottom-0 h-[3px] bg-white transition-all duration-500 ease-out"
+            className="pointer-events-none absolute bottom-0 h-[3px] bg-white transition-all duration-200 ease-out"
             style={{
               left: activeTab === "expenses" ? 0 : "50%",
               width: "50%",
@@ -201,7 +187,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
                   d={arc.d}
                   fill={arc.color}
                   strokeLinecap="round"
-                  className="transition-opacity duration-300 hover:opacity-85"
+                  className="transition-opacity duration-200 hover:opacity-85"
                 />
               ))}
             </svg>
@@ -215,14 +201,17 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
         </div>
 
         <div className="mt-5 px-6">
-          <div className="overflow-hidden rounded-[20px] border border-white/10 bg-[#090909] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-            {displaySegments.length > 0 ? (
-              [...displaySegments, ...(othersSegment ? [othersSegment] : [])].map((segment, index) => (
-                <div
-                  key={`${segment.name}-${index}`}
-                  className={`flex items-center gap-3 px-4 py-3 ${
-                    index === 0 ? "" : "border-t border-white/6"
+            <div className="overflow-hidden rounded-[24px] border border-white/[0.06] bg-black/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+              {displaySegments.length > 0 ? (
+                displaySegments.map((segment, index) => (
+                  <div
+                    key={`${segment.name}-${index}`}
+                    className={`dashboard-row-reveal flex items-center gap-3 px-4 py-3 transition-colors duration-200 hover:bg-white/[0.03] ${
+                    index === 0 ? "" : "border-t border-white/[0.06]"
                   }`}
+                    style={{
+                    animationDelay: `${index * 35}ms`,
+                  }}
                 >
                   <div
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -246,13 +235,13 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
                 </div>
               ))
             ) : (
-              <div className="px-6 py-10 text-center text-sm text-[#9ca3af]">
+              <div className="px-6 py-10 text-center text-sm dashboard-text-muted">
                 No categories to show for this month.
               </div>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </DashboardSurface>
   );
 }

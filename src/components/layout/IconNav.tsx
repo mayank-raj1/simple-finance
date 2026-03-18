@@ -2,40 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { DollarSign } from 'lucide-react';
+import { AccountMenu } from '@/components/layout/AccountMenu';
+import { AccountTriggerButton } from '@/components/layout/AccountTriggerButton';
+import { isNavItemActive, primaryNavItems, secondaryNavItems } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
-import {
-  PieChart,
-  Wallet,
-  CreditCard,
-  MessageSquare,
-  HelpCircle,
-  Settings,
-  DollarSign,
-} from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useAuth } from '@/contexts/AuthContext';
-
-const mainNavItems = [
-  { name: 'Dashboard', href: '/', icon: PieChart },
-  { name: 'Budget', href: '/budget', icon: Wallet },
-  { name: 'Transactions', href: '/transactions', icon: CreditCard },
-  { name: 'Settings', href: '/settings', icon: Settings },
-];
 
 export function IconNav() {
   const pathname = usePathname();
-  const { user, logOut } = useAuth();
-
-  const userInitials = user?.email
-    ? user.email.substring(0, 2).toUpperCase()
-    : 'U';
 
   return (
     <aside className="hidden lg:flex flex-col w-[84px] h-screen bg-container border-r border-tertiary shrink-0">
@@ -49,91 +23,59 @@ export function IconNav() {
       </div>
 
       {/* Main Navigation */}
-      <nav className="flex-1 flex flex-col items-center py-4 gap-2">
-        {mainNavItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href !== '/' && pathname.startsWith(item.href));
+      <nav className="flex-1 flex flex-col items-center overflow-y-auto px-3 py-4">
+        <div className="flex flex-col items-center gap-2">
+          {primaryNavItems.map((item) => {
+            const isActive = isNavItemActive(pathname, item);
 
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={cn(
-                'flex items-center justify-center w-12 h-12 rounded-xl transition-all',
-                isActive
-                  ? 'nav-item-active'
-                  : 'text-secondary hover:nav-item-hover hover:text-primary'
-              )}
-              title={item.name}
-            >
-              <item.icon className="h-5 w-5" />
-            </Link>
-          );
-        })}
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                className={cn(
+                  'flex items-center justify-center w-12 h-12 rounded-xl transition-all',
+                  isActive
+                    ? 'nav-item-active'
+                    : 'text-secondary hover:nav-item-hover hover:text-primary'
+                )}
+                title={item.label}
+              >
+                <item.icon className="h-5 w-5" />
+              </Link>
+            );
+          })}
+        </div>
 
-        {/* AI Assistant */}
-        <Link
-          href="/chat"
-          className={cn(
-            'flex items-center justify-center w-12 h-12 rounded-xl transition-all mt-2',
-            pathname.startsWith('/chat')
-              ? 'bg-blue-900/50 text-blue-400'
-              : 'text-secondary hover:nav-item-hover hover:text-primary'
-          )}
-          title="AI Assistant"
-        >
-          <MessageSquare className="h-5 w-5" />
-        </Link>
+        <div className="my-4 h-px w-10 bg-tertiary" />
+
+        <div className="flex flex-col items-center gap-2">
+          {secondaryNavItems.map((item) => {
+            const isActive = isNavItemActive(pathname, item);
+
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                className={cn(
+                  'flex items-center justify-center w-12 h-12 rounded-xl transition-all',
+                  isActive
+                    ? 'nav-item-active'
+                    : 'text-secondary hover:nav-item-hover hover:text-primary'
+                )}
+                title={item.label}
+              >
+                <item.icon className="h-5 w-5" />
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
       {/* Bottom Actions */}
       <div className="flex flex-col items-center py-4 gap-2 border-t border-tertiary">
-        {/* Help */}
-        <Link
-          href="/help"
-          className="flex items-center justify-center w-12 h-12 rounded-xl text-secondary hover:nav-item-hover hover:text-primary transition-all"
-          title="Help"
-        >
-          <HelpCircle className="h-5 w-5" />
-        </Link>
-
-        {/* User Menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              className="flex items-center justify-center w-12 h-12 rounded-xl hover:nav-item-hover transition-all"
-              title="User Menu"
-            >
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-gray-700 text-gray-200 text-sm">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="right" className="w-56">
-            <div className="px-2 py-1.5">
-              <p className="text-sm font-medium text-primary truncate">
-                {user?.email}
-              </p>
-            </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/settings" className="cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" />
-                Settings
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => logOut()}
-              className="cursor-pointer text-danger focus:text-danger"
-            >
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <AccountMenu align="end" side="right">
+          <AccountTriggerButton size="desktop" />
+        </AccountMenu>
       </div>
     </aside>
   );

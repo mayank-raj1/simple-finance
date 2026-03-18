@@ -14,13 +14,15 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { CircleHelp, Repeat, Sparkles, Trash2 } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { CircleHelp, Repeat, Sparkles, Trash2, CalendarIcon, AlertTriangle } from "lucide-react";
 import {
   getCategoryDecisionExplanation,
   getImportDecisionSourceLabel,
   getImportMerchantSourceLabel,
   getMerchantDecisionExplanation,
 } from "@/lib/utils/importTransparency";
+import { hasBlockingParsedTransactionIssues } from "@/lib/utils/parsedTransactionReview";
 
 interface ImportRowProps {
   transaction: ParsedTransaction;
@@ -79,6 +81,9 @@ export function ImportRow({
   const finalMerchantSource = merchantDecision?.finalSource || "fallback";
   const finalConfidence =
     categoryDecision?.finalConfidence ?? transaction.categorizationConfidence ?? 0;
+  const reviewIssues = transaction.reviewIssues || [];
+  const hasBlockingIssues = hasBlockingParsedTransactionIssues(reviewIssues);
+  const issueTone = hasBlockingIssues ? "text-red-300" : "text-amber-200";
 
   const displayAmount = Math.abs(transaction.amount) / 100;
 
@@ -91,6 +96,26 @@ export function ImportRow({
         ? Math.round(Math.abs(amount) * 100)
         : -Math.round(Math.abs(amount) * 100);
     onUpdate(transaction.id, { amount: cents });
+  };
+
+  const handleDateChange = (date: Date | undefined) => {
+    if (!date) {
+      return;
+    }
+
+    onUpdate(transaction.id, { date });
+  };
+
+  const handleTypeChange = (value: "income" | "expense") => {
+    const nextAmount =
+      value === "income"
+        ? -Math.abs(transaction.amount)
+        : Math.abs(transaction.amount);
+
+    onUpdate(transaction.id, {
+      type: value,
+      amount: nextAmount,
+    });
   };
 
   return (
@@ -106,11 +131,24 @@ export function ImportRow({
           onChange={(event) =>
             onUpdate(transaction.id, { selected: event.target.checked })
           }
+          disabled={hasBlockingIssues}
           className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary"
         />
       </td>
       <td className="py-3 px-4 text-sm text-secondary whitespace-nowrap align-top">
-        {format(transaction.date, "MMM dd, yyyy")}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="w-[150px] justify-start text-left font-normal">
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {Number.isNaN(transaction.date.getTime())
+                ? "Set date"
+                : format(transaction.date, "MMM dd, yyyy")}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-auto p-0">
+            <Calendar mode="single" selected={transaction.date} onSelect={handleDateChange} initialFocus />
+          </PopoverContent>
+        </Popover>
       </td>
       <td className="py-3 px-4 align-top">
         <div className="space-y-2 min-w-[260px]">
@@ -149,19 +187,39 @@ export function ImportRow({
         />
       </td>
       <td className="py-3 px-4 align-top">
-        <Badge
-          variant={transaction.type === "income" ? "default" : "destructive"}
-          className={
-            transaction.type === "income"
-              ? "bg-green-500 hover:bg-green-500"
-              : "bg-red-500 hover:bg-red-500"
-          }
-        >
-          {transaction.type === "income" ? "Income" : "Expense"}
-        </Badge>
+        <Select value={transaction.type} onValueChange={handleTypeChange}>
+          <SelectTrigger className="w-[130px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="income">Income</SelectItem>
+            <SelectItem value="expense">Expense</SelectItem>
+          </SelectContent>
+        </Select>
       </td>
       <td className="py-3 px-4 align-top">
         <div className="space-y-3 min-w-[280px]">
+          {reviewIssues.length > 0 && (
+            <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2">
+              <div className={`mb-1 flex items-center gap-2 text-xs font-medium ${issueTone}`}>
+                <AlertTriangle className="h-3.5 w-3.5" />
+                {hasBlockingIssues ? "Needs fixes before import" : "Review notes"}
+              </div>
+              <div className="space-y-1">
+                {reviewIssues.slice(0, 2).map((issue, index) => (
+                  <p key={`${issue.field}-${index}`} className={`text-xs ${issueTone}`}>
+                    {issue.message}
+                  </p>
+                ))}
+                {reviewIssues.length > 2 && (
+                  <p className="text-xs text-muted-foreground">
+                    +{reviewIssues.length - 2} more note{reviewIssues.length - 2 !== 1 ? "s" : ""}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
             {getTierBadge(categoryDecision?.finalTier || transaction.categorizationTier)}
             <Badge variant="outline" className={getSourceBadgeClass(finalCategorySource)}>

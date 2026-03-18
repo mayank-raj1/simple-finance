@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -17,26 +17,92 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useToast } from "@/lib/hooks/use-toast";
+import { toast } from "@/lib/hooks/use-toast";
+import { useImportSources } from "@/lib/hooks/useImportSources";
+import {
+  generateIncomingMessageTokenRequest,
+  getIncomingMessageSettingsRequest,
+  revokeIncomingMessageTokenRequest,
+  saveIncomingMessageSettingsRequest,
+} from "@/lib/services/incomingMessageClientService";
+import { IncomingMessageSettingsResponse } from "@/lib/types/incomingMessage";
 import { SUPPORTED_CURRENCIES, DATE_FORMATS } from "@/lib/types/user";
 import { exportAllData, downloadAsJSON, exportTransactionsAsCSV, downloadAsCSV } from "@/lib/services/exportService";
 import { getTransactions } from "@/lib/services/transactionService";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { deleteCurrentAccount } from "@/lib/firebase/auth";
-import { AlertTriangle, Download, FileJson, FileSpreadsheet, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, FileJson, FileSpreadsheet, KeyRound, Trash2 } from "lucide-react";
 
 export default function SettingsPage() {
   const { user, userProfile, logOut } = useAuth();
   const router = useRouter();
-  const { toast } = useToast();
+  const { sources } = useImportSources();
   const [exportingJSON, setExportingJSON] = useState(false);
   const [exportingCSV, setExportingCSV] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [incomingSettings, setIncomingSettings] = useState<IncomingMessageSettingsResponse | null>(
+    null
+  );
+  const [incomingSettingsLoading, setIncomingSettingsLoading] = useState(true);
+  const [incomingSourceId, setIncomingSourceId] = useState<string>("none");
+  const [savingIncomingSettings, setSavingIncomingSettings] = useState(false);
+  const [generatingIncomingToken, setGeneratingIncomingToken] = useState(false);
+  const [revokingIncomingToken, setRevokingIncomingToken] = useState(false);
+  const [generatedIncomingToken, setGeneratedIncomingToken] = useState<string | null>(null);
+  const [incomingEndpointUrl, setIncomingEndpointUrl] = useState("/api/incoming/message");
 
   const deletePhrase = "DELETE";
   const canDeleteAccount = deleteConfirmation.trim() === deletePhrase;
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let cancelled = false;
+    setIncomingSettingsLoading(true);
+
+    void getIncomingMessageSettingsRequest()
+      .then((settings) => {
+        if (cancelled) {
+          return;
+        }
+
+        setIncomingSettings(settings);
+        setIncomingSourceId(settings.defaultImportSourceId || "none");
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+
+        toast({
+          title: "Incoming settings failed",
+          description:
+            error instanceof Error ? error.message : "Failed to load incoming message settings.",
+          variant: "destructive",
+        });
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIncomingSettingsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    setIncomingEndpointUrl(`${window.location.origin}/api/incoming/message`);
+  }, []);
 
   const handleExportJSON = async () => {
     if (!user) return;
@@ -133,6 +199,88 @@ export default function SettingsPage() {
     }
   };
 
+  const handleSaveIncomingSettings = async () => {
+    setSavingIncomingSettings(true);
+    try {
+      const settings = await saveIncomingMessageSettingsRequest(
+        incomingSourceId === "none" ? null : incomingSourceId
+      );
+      setIncomingSettings(settings);
+      setGeneratedIncomingToken(null);
+      toast({
+        title: "Incoming settings saved",
+        description: "Default destination updated.",
+      });
+    } catch (error) {
+      toast({
+        title: "Save failed",
+        description:
+          error instanceof Error ? error.message : "Failed to save incoming message settings.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingIncomingSettings(false);
+    }
+  };
+
+  const handleGenerateIncomingToken = async () => {
+    setGeneratingIncomingToken(true);
+    try {
+      const result = await generateIncomingMessageTokenRequest();
+      setIncomingSettings(result.settings);
+      setGeneratedIncomingToken(result.token);
+      toast({
+        title: "Token generated",
+        description: "Copy it now. The raw token is only shown this once.",
+      });
+    } catch (error) {
+      toast({
+        title: "Token generation failed",
+        description: error instanceof Error ? error.message : "Failed to generate token.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingIncomingToken(false);
+    }
+  };
+
+  const handleRevokeIncomingToken = async () => {
+    setRevokingIncomingToken(true);
+    try {
+      const settings = await revokeIncomingMessageTokenRequest();
+      setIncomingSettings(settings);
+      setGeneratedIncomingToken(null);
+      toast({
+        title: "Token revoked",
+        description: "The previous incoming token is no longer valid.",
+      });
+    } catch (error) {
+      toast({
+        title: "Token revoke failed",
+        description: error instanceof Error ? error.message : "Failed to revoke token.",
+        variant: "destructive",
+      });
+    } finally {
+      setRevokingIncomingToken(false);
+    }
+  };
+
+  const handleCopyIncomingToken = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast({
+        title: "Copied",
+        description: "Incoming token copied to clipboard.",
+      });
+    } catch {
+      toast({
+        title: "Copy failed",
+        description: "Clipboard access was blocked.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-2xl">
       {/* Page Header */}
@@ -201,6 +349,120 @@ export default function SettingsPage() {
           </div>
 
           <Button>Save Preferences</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Incoming Message Import</CardTitle>
+          <CardDescription>
+            Configure the default destination card/account and generate a token for posting
+            transaction text to this app.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2">
+            <Label htmlFor="incoming-source">Default Destination Account</Label>
+            <Select
+              value={incomingSourceId}
+              onValueChange={setIncomingSourceId}
+              disabled={incomingSettingsLoading || savingIncomingSettings}
+            >
+              <SelectTrigger id="incoming-source">
+                <SelectValue placeholder="Select card or account" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No default destination</SelectItem>
+                {sources.map((source) => (
+                  <SelectItem key={source.id} value={source.id}>
+                    {source.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              This is the card or account that posted text transactions will go to by default when
+              they arrive at the endpoint.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={handleSaveIncomingSettings}
+              disabled={incomingSettingsLoading || savingIncomingSettings}
+            >
+              {savingIncomingSettings ? "Saving..." : "Save Default Destination"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleGenerateIncomingToken}
+              disabled={incomingSourceId === "none" || generatingIncomingToken}
+            >
+              <KeyRound className="mr-2 h-4 w-4" />
+              {incomingSettings?.hasActiveToken ? "Rotate Token" : "Generate Token"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleRevokeIncomingToken}
+              disabled={!incomingSettings?.hasActiveToken || revokingIncomingToken}
+            >
+              Revoke Token
+            </Button>
+          </div>
+
+          <div className="rounded-lg border border-white/10 bg-surface-inset p-4 text-sm">
+            <p className="font-medium text-primary">Endpoint</p>
+            <code className="mt-2 block rounded bg-black/20 px-3 py-2 text-xs text-secondary">
+              POST {incomingEndpointUrl}
+            </code>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Send JSON with `token` and `message`. The selected default destination account is
+              snapped onto each queued message when it arrives.
+            </p>
+          </div>
+
+          {generatedIncomingToken && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
+              <p className="text-sm font-medium text-emerald-200">New token</p>
+              <code className="mt-2 block break-all rounded bg-black/20 px-3 py-2 text-xs text-emerald-100">
+                {generatedIncomingToken}
+              </code>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCopyIncomingToken(generatedIncomingToken)}
+                >
+                  Copy Token
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void handleCopyIncomingToken(
+                      JSON.stringify(
+                        {
+                          token: generatedIncomingToken,
+                          message: "Yesterday coffee at Blue Bottle $6.80 debit",
+                        },
+                        null,
+                        2
+                      )
+                    )
+                  }
+                >
+                  Copy Sample Payload
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {!generatedIncomingToken && incomingSettings?.hasActiveToken && (
+            <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-100">
+              A token is already active. Generate a new one to rotate it, or revoke it to disable
+              incoming posting.
+            </div>
+          )}
         </CardContent>
       </Card>
 

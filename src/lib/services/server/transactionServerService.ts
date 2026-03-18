@@ -2,6 +2,8 @@ import "server-only";
 
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
+import { getCategoriesServer } from "@/lib/services/server/categoryServerService";
+import { ParsedTransaction } from "@/lib/types/import";
 import { Transaction, TransactionFilters } from "@/lib/types/transaction";
 
 function getTransactionsCollection(userId: string) {
@@ -75,4 +77,64 @@ export async function updateTransactionMerchantDetailsServer(
   }
 
   await ref.update(updateData);
+}
+
+export async function createBulkTransactionsServer(
+  userId: string,
+  importSourceId: string | null,
+  transactions: ParsedTransaction[],
+  importSourceName?: string
+): Promise<{ imported: number; transactionIds: string[] }> {
+  const selectedTransactions = transactions.filter((transaction) => transaction.selected);
+
+  if (selectedTransactions.length === 0) {
+    return { imported: 0, transactionIds: [] };
+  }
+
+  const categories = await getCategoriesServer(userId);
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const transactionIds: string[] = [];
+  const BATCH_SIZE = 500;
+
+  for (let startIndex = 0; startIndex < selectedTransactions.length; startIndex += BATCH_SIZE) {
+    const batchTransactions = selectedTransactions.slice(startIndex, startIndex + BATCH_SIZE);
+    const batch = adminDb().batch();
+
+    for (const transaction of batchTransactions) {
+      const ref = getTransactionsCollection(userId).doc();
+      const category = transaction.categoryId
+        ? categoryById.get(transaction.categoryId)
+        : null;
+      const cleanedMerchant = transaction.cleanedMerchant || transaction.name;
+      const rawDescription = transaction.rawDescription || transaction.name;
+
+      transactionIds.push(ref.id);
+      batch.set(ref, {
+        type: transaction.type,
+        name: cleanedMerchant,
+        amount: Math.abs(transaction.amount),
+        currency: "USD",
+        date: Timestamp.fromDate(transaction.date),
+        categoryId: transaction.categoryId || null,
+        tagIds: transaction.tagIds || [],
+        notes: transaction.notes || null,
+        excluded: false,
+        rawDescription,
+        cleanedMerchant,
+        categorizationConfidence: transaction.categorizationConfidence ?? null,
+        categorizationTier: transaction.categorizationTier ?? null,
+        categorizationSource: transaction.categorizationSource ?? null,
+        importSourceId: importSourceId || null,
+        importSourceName: importSourceName || null,
+        categoryName: category?.name || null,
+        categoryColor: category?.color || null,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  }
+
+  return { imported: selectedTransactions.length, transactionIds };
 }

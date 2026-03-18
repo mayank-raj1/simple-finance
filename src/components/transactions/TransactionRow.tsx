@@ -17,6 +17,7 @@ import {
   DARK_CARD_SURFACE,
   getAccessibleAccentStyles,
 } from "@/lib/utils/colorContrast";
+import { getTransactionDisplayName } from "@/lib/utils/transactionPageData";
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -31,7 +32,7 @@ export function TransactionRow({
 }: TransactionRowProps) {
   const isIncome = transaction.type === "income";
   const { tags } = useTags();
-  const displayMerchant = transaction.cleanedMerchant || transaction.name;
+  const displayMerchant = getTransactionDisplayName(transaction);
   const categoryAccent = getAccessibleAccentStyles(
     transaction.categoryColor || "#9E9E9E",
     DARK_CARD_SURFACE
@@ -41,17 +42,13 @@ export function TransactionRow({
   );
 
   return (
-    <div className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors group">
+    <div className="group flex items-center gap-3 rounded-xl px-1 py-2.5 transition-colors hover:bg-white/[0.03]">
       {/* Icon */}
-      <div
-        className={`h-10 w-10 rounded-full flex items-center justify-center ${
-          isIncome ? "bg-success-soft" : "bg-danger-soft"
-        }`}
-      >
+      <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.02]">
         {isIncome ? (
-          <ArrowDownRight className="h-5 w-5 text-success" />
+          <ArrowDownRight className="h-4 w-4 text-success" />
         ) : (
-          <ArrowUpRight className="h-5 w-5 text-danger" />
+          <ArrowUpRight className="h-4 w-4 text-danger" />
         )}
       </div>
 
@@ -60,12 +57,12 @@ export function TransactionRow({
         <div className="flex items-center gap-2">
           <Link
             href={`/transactions/${transaction.id}`}
-            className="font-medium text-primary hover:underline"
+            className="truncate text-sm font-medium text-primary transition-colors hover:text-white"
           >
             {displayMerchant}
           </Link>
         </div>
-        <div className="flex items-center gap-2 text-sm text-gray-400 flex-wrap">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
           {transaction.categoryName && (
             <span
               className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5"
@@ -107,7 +104,7 @@ export function TransactionRow({
       <div className="text-right">
         <MoneyDisplay
           amount={transaction.amount}
-          className={`font-semibold ${isIncome ? "text-success" : "text-danger"}`}
+          className={`text-sm font-semibold ${isIncome ? "text-success" : "text-danger"}`}
           showSign
         />
       </div>
@@ -118,7 +115,7 @@ export function TransactionRow({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+            className="h-8 w-8 opacity-100 text-white/60 transition-opacity hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
           >
             <MoreHorizontal className="h-4 w-4" />
           </Button>

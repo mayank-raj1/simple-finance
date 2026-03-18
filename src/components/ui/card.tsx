@@ -4,14 +4,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const cardVariants = cva(
-  "flex flex-col rounded-xl",
+  "flex flex-col",
   {
     variants: {
       variant: {
-        default: "bg-container shadow-border-xs py-6 gap-6",
-        summary: "bg-container shadow-border-xs p-4",
+        default: "rounded-xl bg-container shadow-border-xs py-6 gap-6",
+        summary: "rounded-xl bg-container shadow-border-xs p-4",
         flat: "bg-transparent",
-        inset: "bg-container-inset p-4",
+        inset: "rounded-xl bg-container-inset p-4",
+        dashboard: "overflow-hidden dashboard-surface",
+        "dashboard-soft": "overflow-hidden dashboard-surface-soft",
+        "dashboard-metric": "overflow-hidden dashboard-surface-metric",
       },
     },
     defaultVariants: {
