@@ -1,4 +1,5 @@
 import { Timestamp } from "firebase/firestore";
+import { IncomingMessageSettings } from "@/lib/types/incomingMessage";
 
 export interface UserProfile {
   id: string;
@@ -10,6 +11,7 @@ export interface UserProfile {
   createdAt: Timestamp;
   updatedAt: Timestamp;
   onboardedAt?: Timestamp;
+  incomingMessageSettings?: IncomingMessageSettings;
 }
 
 export interface UserSettings {

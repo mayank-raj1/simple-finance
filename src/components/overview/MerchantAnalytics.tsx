@@ -1,21 +1,30 @@
 "use client";
 
 import { useMemo } from "react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  DashboardSectionHeader,
+  DashboardSurface,
+} from "@/components/design-system";
 import { Transaction } from "@/lib/types/transaction";
-import { centsToDollars } from "@/lib/utils/money";
+import { formatMoney } from "@/lib/utils/money";
 import { useTransactions } from "@/lib/hooks/useTransactions";
 
 interface MerchantRow {
+  categoryColor: string;
+  categoryName: string;
   rank: number;
   name: string;
   frequency: number;
-  avgTransaction: number; // dollars
-  totalSpent: number; // dollars
+  avgTransactionCents: number;
+  totalSpentCents: number;
 }
 
 interface MerchantAnalyticsProps {
   monthDate: Date;
 }
+
+const MAX_MERCHANTS = 5;
 
 export function MerchantAnalytics({ monthDate }: MerchantAnalyticsProps) {
   const startDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
@@ -30,84 +39,140 @@ export function MerchantAnalytics({ monthDate }: MerchantAnalyticsProps) {
   const { transactions, loading } = useTransactions(filters);
 
   const merchants: MerchantRow[] = useMemo(() => {
-    const map = new Map<string, { count: number; total: number }>();
+    const map = new Map<
+      string,
+      {
+        count: number;
+        total: number;
+        categoryTotals: Map<string, { color: string; name: string; total: number }>;
+      }
+    >();
 
     transactions.forEach((transaction: Transaction) => {
       const name = transaction.cleanedMerchant || transaction.name || "Unknown";
-      const existing = map.get(name) || { count: 0, total: 0 };
+      const categoryKey = transaction.categoryId || transaction.categoryName || "uncategorized";
+      const existing = map.get(name) || {
+        count: 0,
+        total: 0,
+        categoryTotals: new Map<string, { color: string; name: string; total: number }>(),
+      };
+
       existing.count += 1;
       existing.total += transaction.amount;
+
+      const existingCategory = existing.categoryTotals.get(categoryKey) || {
+        color: transaction.categoryColor || "#94A3B8",
+        name: transaction.categoryName || "Uncategorized",
+        total: 0,
+      };
+
+      existingCategory.total += transaction.amount;
+      existing.categoryTotals.set(categoryKey, existingCategory);
       map.set(name, existing);
     });
 
     return Array.from(map.entries())
       .sort((left, right) => right[1].total - left[1].total)
-      .slice(0, 8)
-      .map(([name, data], index) => ({
-        rank: index + 1,
-        name,
-        frequency: data.count,
-        avgTransaction: centsToDollars(Math.round(data.total / data.count)),
-        totalSpent: centsToDollars(data.total),
-      }));
+      .slice(0, MAX_MERCHANTS)
+      .map(([name, data], index) => {
+        const dominantCategory = Array.from(data.categoryTotals.values()).sort(
+          (left, right) => right.total - left.total
+        )[0] || {
+          color: "#94A3B8",
+          name: "Uncategorized",
+        };
+
+        return {
+          categoryColor: dominantCategory.color,
+          categoryName: dominantCategory.name,
+          rank: index + 1,
+          name,
+          frequency: data.count,
+          avgTransactionCents: Math.round(data.total / data.count),
+          totalSpentCents: data.total,
+        };
+      });
   }, [transactions]);
 
   if (loading) {
     return (
-      <div className="glass-card flex min-h-[400px] items-center justify-center p-6">
+      <DashboardSurface className="min-h-[400px] items-center justify-center">
         <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-[#bef264]" />
-      </div>
+      </DashboardSurface>
     );
   }
 
   return (
-    <div className="glass-card flex min-h-[400px] flex-col p-6">
-      <h3 className="mb-5 text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
-        Merchant Analytics
-      </h3>
+    <DashboardSurface className="min-h-[400px]">
+      <DashboardSectionHeader eyebrow="Merchant Analytics" className="mb-5" />
 
       <div className="flex-1 overflow-hidden">
         {merchants.length === 0 ? (
-          <div className="flex h-32 items-center justify-center text-sm text-[#9ca3af]">
+          <div className="flex h-32 items-center justify-center text-sm dashboard-text-muted">
             No transactions for this month
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <div className="min-w-[440px]">
-              <div className="grid grid-cols-[40px_minmax(0,1.6fr)_70px_88px_92px] items-center gap-x-3 border-b border-white/5 px-2 pb-3 text-[10px] uppercase tracking-[0.15em] text-[#9ca3af]">
-                <span></span>
+          <TooltipProvider delayDuration={120}>
+            <div>
+              <div className="dashboard-table-head grid grid-cols-[40px_minmax(0,1fr)_auto_20px] items-center gap-3 border-b border-white/[0.06] pb-2">
+                <span />
                 <span>Merchant</span>
-                <span className="text-right">Freq</span>
-                <span className="text-right">Avg</span>
                 <span className="text-right">Total</span>
               </div>
 
-              {merchants.map((merchant) => (
+              {merchants.map((merchant, index) => (
                 <div
                   key={merchant.name}
-                  className="grid grid-cols-[40px_minmax(0,1.6fr)_70px_88px_92px] items-center gap-x-3 rounded-lg px-2 py-3 transition-colors duration-500 ease-out hover:bg-white/[0.03]"
+                  className={`dashboard-row-reveal grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 px-1 py-2.5 transition-colors duration-200 hover:bg-white/[0.025] ${
+                    index > 0 ? "border-t border-white/[0.06]" : ""
+                  }`}
+                  style={{
+                    animationDelay: `${index * 35}ms`,
+                  }}
                 >
-                  <span className="w-8 text-xs tabular-nums text-[#9ca3af]">
+                  <span className="w-8 shrink-0 text-xs tabular-nums dashboard-text-muted">
                     {String(merchant.rank).padStart(2, "0")}
                   </span>
-                  <span className="truncate text-sm font-medium text-white">
-                    {merchant.name}
-                  </span>
-                  <span className="text-right text-xs tabular-nums text-[#9ca3af]">
-                    {merchant.frequency}x
-                  </span>
-                  <span className="text-right text-xs tabular-nums text-[#9ca3af]">
-                    ${merchant.avgTransaction.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                  </span>
-                  <span className="text-right text-sm font-semibold tabular-nums text-white">
-                    ${merchant.totalSpent.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white">
+                      {merchant.name}
+                    </p>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex cursor-default items-center">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: merchant.categoryColor }}
+                            />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          className="dashboard-tooltip text-[11px] text-white"
+                        >
+                          {merchant.categoryName}
+                        </TooltipContent>
+                      </Tooltip>
+                      <span>{merchant.frequency}x</span>
+                      <span className="text-white/20">·</span>
+                      <span>
+                        Avg{" "}
+                        {formatMoney(merchant.avgTransactionCents, "USD", {
+                          compact: true,
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-white">
+                    {formatMoney(merchant.totalSpentCents, "USD")}
                   </span>
                 </div>
               ))}
             </div>
-          </div>
+          </TooltipProvider>
         )}
       </div>
-    </div>
+    </DashboardSurface>
   );
 }

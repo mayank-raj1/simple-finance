@@ -15,10 +15,21 @@ import {
 } from "@/lib/services/transactionService";
 import { cleanupMerchantRequest } from "@/lib/services/aiImportClientService";
 import { Transaction } from "@/lib/types/transaction";
+import {
+  cancelTransactionDelete,
+  confirmTransactionDelete,
+  failTransactionDelete,
+  getTransactionDeleteDialogName,
+  initialTransactionDeleteState,
+  requestTransactionDelete,
+  startTransactionDelete,
+} from "@/lib/utils/transactionDeleteFlow";
+import { getTransactionDisplayName } from "@/lib/utils/transactionPageData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TransactionDeleteDialog } from "@/components/transactions/TransactionDeleteDialog";
 import {
   Select,
   SelectContent,
@@ -40,6 +51,7 @@ export default function TransactionDetailPage() {
   const [rawDescription, setRawDescription] = useState("");
   const [cleanedMerchant, setCleanedMerchant] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("none");
+  const [deleteState, setDeleteState] = useState(initialTransactionDeleteState);
 
   const transactionId = params.transactionId as string;
 
@@ -67,15 +79,41 @@ export default function TransactionDetailPage() {
     fetchData();
   }, [router, transactionId, user]);
 
+  const handleRequestDelete = () => {
+    if (!transaction) {
+      return;
+    }
+
+    setDeleteState(
+      requestTransactionDelete({
+        id: transaction.id,
+        name: getTransactionDisplayName(transaction),
+      })
+    );
+  };
+
+  const handleCancelDelete = () => {
+    if (deleteState.pending) {
+      return;
+    }
+    setDeleteState(cancelTransactionDelete());
+  };
+
   const handleDelete = async () => {
-    if (!user || !transaction) return;
-    if (!confirm("Are you sure you want to delete this transaction?")) return;
+    if (!user) return;
+    if (!deleteState.target) return;
+
+    setDeleteState((current) => startTransactionDelete(current));
 
     try {
-      await deleteTransaction(user.uid, transaction.id);
+      await confirmTransactionDelete(deleteState.target, (transactionId) =>
+        deleteTransaction(user.uid, transactionId)
+      );
+      setDeleteState(cancelTransactionDelete());
       toast.success("Transaction deleted");
       router.push("/transactions");
     } catch {
+      setDeleteState((current) => failTransactionDelete(current));
       toast.error("Failed to delete transaction");
     }
   };
@@ -352,11 +390,23 @@ export default function TransactionDetailPage() {
       </Card>
 
       <div className="flex gap-2">
-        <Button variant="destructive" onClick={handleDelete}>
+        <Button
+          variant="destructive"
+          onClick={handleRequestDelete}
+          disabled={deleteState.pending}
+        >
           <Trash2 className="mr-2 h-4 w-4" />
           Delete Transaction
         </Button>
       </div>
+
+      <TransactionDeleteDialog
+        open={deleteState.target !== null}
+        pending={deleteState.pending}
+        transactionName={getTransactionDeleteDialogName(deleteState.target)}
+        onCancel={handleCancelDelete}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

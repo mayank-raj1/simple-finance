@@ -7,7 +7,8 @@ import { ImportRow } from "./ImportRow";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Repeat, Trash2 } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Loader2, Repeat, Trash2, AlertTriangle, CalendarIcon } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -15,11 +16,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
 import {
   getImportDecisionSourceLabel,
   summarizeImportDecisions,
 } from "@/lib/utils/importTransparency";
+import { hasBlockingParsedTransactionIssues } from "@/lib/utils/parsedTransactionReview";
 
 interface ImportPreviewProps {
   transactions: ParsedTransaction[];
@@ -67,7 +70,9 @@ export function ImportPreview({
       const aTier = TIER_ORDER[a.categorizationTier || "red"] ?? 2;
       const bTier = TIER_ORDER[b.categorizationTier || "red"] ?? 2;
       if (aTier !== bTier) return aTier - bTier;
-      return a.date.getTime() - b.date.getTime();
+      const aTime = Number.isNaN(a.date.getTime()) ? 0 : a.date.getTime();
+      const bTime = Number.isNaN(b.date.getTime()) ? 0 : b.date.getTime();
+      return aTime - bTime;
     });
   }, [transactions]);
 
@@ -116,6 +121,9 @@ export function ImportPreview({
 
   const handleSelectAll = (selected: boolean) => {
     transactions.forEach((transaction) => {
+      if (selected && hasBlockingParsedTransactionIssues(transaction.reviewIssues)) {
+        return;
+      }
       onUpdate(transaction.id, { selected });
     });
   };
@@ -123,7 +131,9 @@ export function ImportPreview({
   const handleAcceptAllGreen = () => {
     transactions.forEach((transaction) => {
       const isGreen = (transaction.categorizationTier || "red") === "green";
-      onUpdate(transaction.id, { selected: isGreen });
+      onUpdate(transaction.id, {
+        selected: isGreen && !hasBlockingParsedTransactionIssues(transaction.reviewIssues),
+      });
     });
   };
 
@@ -243,6 +253,7 @@ export function ImportPreview({
         <div className="space-y-3 md:hidden">
           {visibleTransactions.map((transaction) => {
             const finalSource = transaction.categoryDecision?.finalSource || "none";
+            const hasBlockingIssues = hasBlockingParsedTransactionIssues(transaction.reviewIssues);
 
             return (
               <div
@@ -257,6 +268,7 @@ export function ImportPreview({
                       onChange={(event) =>
                         onUpdate(transaction.id, { selected: event.target.checked })
                       }
+                      disabled={hasBlockingIssues}
                       className="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
                     />
                     <div className="min-w-0">
@@ -264,7 +276,9 @@ export function ImportPreview({
                         {transaction.cleanedMerchant || transaction.name}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {format(transaction.date, "MMM dd, yyyy")}
+                        {Number.isNaN(transaction.date.getTime())
+                          ? "Date required"
+                          : format(transaction.date, "MMM dd, yyyy")}
                       </p>
                     </div>
                   </label>
@@ -282,6 +296,25 @@ export function ImportPreview({
                     {getImportDecisionSourceLabel(finalSource)}
                   </Badge>
                 </div>
+
+                {(transaction.reviewIssues || []).length > 0 && (
+                  <div className="mb-3 rounded-xl border border-white/8 bg-black/20 px-3 py-2">
+                    <div className="mb-1 flex items-center gap-2 text-xs text-amber-200">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      {hasBlockingIssues ? "Needs fixes before import" : "Review notes"}
+                    </div>
+                    <div className="space-y-1">
+                      {(transaction.reviewIssues || []).slice(0, 2).map((issue, index) => (
+                        <p
+                          key={`${issue.field}-${index}`}
+                          className={`text-xs ${issue.severity === "error" ? "text-red-300" : "text-amber-200"}`}
+                        >
+                          {issue.message}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="mb-3 rounded-xl border border-white/8 bg-black/20 px-3 py-2">
                   <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -313,6 +346,47 @@ export function ImportPreview({
                     ))}
                   </SelectContent>
                 </Select>
+
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="justify-start">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {Number.isNaN(transaction.date.getTime())
+                          ? "Set date"
+                          : format(transaction.date, "MMM dd")}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={transaction.date}
+                        onSelect={(date) => date && onUpdate(transaction.id, { date })}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Select
+                    value={transaction.type}
+                    onValueChange={(value) =>
+                      onUpdate(transaction.id, {
+                        type: value as "income" | "expense",
+                        amount:
+                          value === "income"
+                            ? -Math.abs(transaction.amount)
+                            : Math.abs(transaction.amount),
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="income">Income</SelectItem>
+                      <SelectItem value="expense">Expense</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <Button

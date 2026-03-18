@@ -24,12 +24,11 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle } from "lucide-react";
+import { prepareTransactionsForImportReview } from "@/lib/services/importPreparationService";
 import { toast } from "sonner";
 import {
   applyManualImportTransactionUpdate,
-  applyMerchantCleanupResults,
   applyMerchantOverrideToMatchingTransactions,
-  applyRuleOverrides,
   collectManualMappingOverrides,
 } from "@/lib/utils/importTransparency";
 
@@ -164,21 +163,16 @@ export default function ImportPage() {
       );
 
       activeStage = "merchantCleanup";
-      const cleanupResults = await cleanupBatch(
-        user.uid,
-        parsedTransactions.map((transaction) => ({
-          id: transaction.id,
-          rawDescription: transaction.rawDescription || transaction.name,
-          type: transaction.type,
-        })),
-        {
-          includeCategorization: true,
-          importSourceId: selectedSourceId,
-        }
-      );
+      const prepared = await prepareTransactionsForImportReview({
+        userId: user.uid,
+        transactions: parsedTransactions,
+        rules,
+        importSourceId: selectedSourceId,
+        importSourceName: selectedSourceName,
+        cleanupBatch,
+      });
 
-      const withPrepared = applyMerchantCleanupResults(parsedTransactions, cleanupResults);
-      const cleanupSummary = withPrepared.reduce(
+      const cleanupSummary = prepared.transactions.reduce(
         (acc, transaction) => {
           const source = transaction.merchantDecision?.suggestedSource || "fallback";
           acc[source] = (acc[source] || 0) + 1;
@@ -186,7 +180,7 @@ export default function ImportPage() {
         },
         {} as Record<string, number>
       );
-      const categorySummary = withPrepared.reduce(
+      const categorySummary = prepared.transactions.reduce(
         (acc, transaction) => {
           const source = transaction.categoryDecision?.finalSource || "none";
           acc[source] = (acc[source] || 0) + 1;
@@ -225,23 +219,18 @@ export default function ImportPage() {
       );
 
       activeStage = "reviewPreparation";
-      const withRules = applyRuleOverrides(withPrepared, rules, {
-        importSourceId: selectedSourceId,
-        importSourceName: selectedSourceName,
-      });
-
-      setTransactions(withRules);
+      setTransactions(prepared.transactions);
       setStep("preview");
-      const greenCount = withRules.filter(
+      const greenCount = prepared.transactions.filter(
         (transaction) => transaction.categoryDecision?.finalTier === "green"
       ).length;
-      const yellowCount = withRules.filter(
+      const yellowCount = prepared.transactions.filter(
         (transaction) => transaction.categoryDecision?.finalTier === "yellow"
       ).length;
-      const redCount = withRules.filter(
+      const redCount = prepared.transactions.filter(
         (transaction) => transaction.categoryDecision?.finalTier === "red"
       ).length;
-      const ruleCount = withRules.filter((transaction) => transaction.ruleApplied).length;
+      const ruleCount = prepared.transactions.filter((transaction) => transaction.ruleApplied).length;
       setPreparationStages((prev) =>
         updatePreparationStage(prev, "reviewPreparation", {
           status: "complete",
@@ -254,8 +243,8 @@ export default function ImportPage() {
         })
       );
       toast.success(
-        `Import review is ready for ${withRules.length} transaction${
-          withRules.length !== 1 ? "s" : ""
+        `Import review is ready for ${prepared.transactions.length} transaction${
+          prepared.transactions.length !== 1 ? "s" : ""
         } (${greenCount} green / ${yellowCount} yellow / ${redCount} red)`
       );
     } catch (error) {

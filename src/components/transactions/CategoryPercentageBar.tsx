@@ -1,10 +1,10 @@
 'use client';
 
 import { MoneyDisplay } from '@/components/shared/MoneyDisplay';
-import { CategorySpending } from '@/lib/hooks/useSpendingByCategory';
+import type { TransactionCategorySpending } from '@/lib/utils/transactionPageData';
 
 interface CategoryPercentageBarProps {
-    categories: CategorySpending[];
+    categories: TransactionCategorySpending[];
     loading?: boolean;
 }
 

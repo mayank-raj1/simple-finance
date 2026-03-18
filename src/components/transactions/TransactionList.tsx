@@ -3,6 +3,7 @@
 import { Transaction } from "@/lib/types/transaction";
 import { TransactionRow } from "./TransactionRow";
 import { format, isToday, isYesterday, parseISO } from "date-fns";
+import { cn } from "@/lib/utils";
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -52,17 +53,21 @@ export function TransactionList({
     <div className="space-y-6">
       {grouped.map(([date, txs]) => (
         <div key={date}>
-          <h3 className="text-xs font-medium text-gray-400 tracking-wider mb-3">
+          <h3 className="mb-3 text-[11px] font-medium tracking-[0.24em] text-white/40">
             {formatDateHeader(date)}
           </h3>
-          <div className="space-y-2">
-            {txs.map((tx) => (
-              <TransactionRow
+          <div>
+            {txs.map((tx, index) => (
+              <div
                 key={tx.id}
-                transaction={tx}
-                onEdit={onEdit}
-                onDelete={onDelete}
-              />
+                className={cn(index > 0 && "border-t border-white/[0.06]")}
+              >
+                <TransactionRow
+                  transaction={tx}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              </div>
             ))}
           </div>
         </div>

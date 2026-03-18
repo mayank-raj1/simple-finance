@@ -12,7 +12,10 @@ import {
 } from "@/lib/services/transactionService";
 import { Transaction, TransactionFormData, TransactionFilters } from "@/lib/types/transaction";
 
-export function useTransactions(filters?: TransactionFilters) {
+export function useTransactions(
+  filters?: TransactionFilters,
+  limitCount?: number | null
+) {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +26,7 @@ export function useTransactions(filters?: TransactionFilters) {
 
     try {
       setLoading(true);
-      const data = await getTransactions(user.uid, filters);
+      const data = await getTransactions(user.uid, filters, limitCount);
       setTransactions(data);
       setError(null);
     } catch (err) {
@@ -31,7 +34,7 @@ export function useTransactions(filters?: TransactionFilters) {
     } finally {
       setLoading(false);
     }
-  }, [user, filters]);
+  }, [user, filters, limitCount]);
 
   useEffect(() => {
     fetchTransactions();

@@ -27,6 +27,12 @@ const buttonVariants = cva(
         "maybe-destructive": "bg-red-500 text-white hover:bg-red-600 rounded-lg",
         "maybe-ghost": "text-white bg-transparent hover:bg-[#242424] rounded-lg",
         "maybe-outline": "text-white border border-[rgba(255,255,255,0.2)] bg-transparent hover:bg-[#242424] rounded-lg",
+        "dashboard-pill":
+          "dashboard-pill h-10 rounded-full border border-transparent px-4 text-sm font-medium text-white hover:border-white/[0.12] hover:bg-white/[0.08] active:scale-[0.96]",
+        "dashboard-pill-subtle":
+          "dashboard-pill-subtle h-10 rounded-full border border-transparent px-4 text-sm font-medium text-slate-200 hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-white active:scale-[0.96]",
+        "dashboard-pill-icon":
+          "dashboard-pill-subtle size-10 rounded-full border border-transparent p-0 text-slate-200 hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-white active:scale-[0.96]",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

@@ -2,9 +2,14 @@
 
 import { useState } from "react";
 import { useRecurringTransactions } from "@/lib/hooks/useRecurringTransactions";
+import { useAnimatedValue } from "@/lib/hooks/useAnimatedValue";
 import { RecurringTransaction } from "@/lib/types/recurring";
 import { centsToDollars } from "@/lib/utils/money";
 import { Timestamp } from "firebase/firestore";
+import {
+    DashboardSectionHeader,
+    DashboardSurface,
+} from "@/components/design-system";
 
 interface CalendarDay {
     day: number;
@@ -79,6 +84,10 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
         (sum, d) => sum + d.bills.reduce((s, b) => s + b.amount, 0),
         0
     );
+    const animatedTotalExpected = useAnimatedValue(totalExpected, {
+        duration: 1000,
+        precision: 2,
+    });
 
     const upcomingBills = calendarDays
         .filter((day) => day.bills.length > 0)
@@ -97,19 +106,17 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
 
     if (loading) {
         return (
-            <div className="glass-card p-6 min-h-[400px] flex items-center justify-center">
+            <DashboardSurface className="min-h-[400px] items-center justify-center">
                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#bef264]" />
-            </div>
+            </DashboardSurface>
         );
     }
 
     return (
-        <div className="glass-card p-6 flex flex-col relative">
+        <DashboardSurface className="animate-in fade-in-0 slide-in-from-bottom-2 relative min-h-[400px] duration-200">
             {/* Header */}
             <div className="flex items-center justify-between mb-5">
-                <h3 className="text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
-                    Upcoming Bills
-                </h3>
+                <DashboardSectionHeader eyebrow="Upcoming Bills" />
                 <span className="text-sm font-semibold text-white">
                     {monthName.toUpperCase()} {yearStr}
                 </span>
@@ -117,25 +124,30 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
 
             <div className="space-y-3 sm:hidden">
                 {upcomingBills.length === 0 ? (
-                    <div className="flex h-32 items-center justify-center text-sm text-[#9ca3af]">
+                    <div className="flex h-32 items-center justify-center text-sm dashboard-text-muted">
                         No bills for this month
                     </div>
                 ) : (
                     upcomingBills.slice(0, 6).map((bill, index) => (
-                        <div
+                        <DashboardSurface
                             key={`${bill.day}-${bill.name}-${index}`}
-                            className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3"
+                            className="dashboard-row-reveal flex-row items-center justify-between rounded-2xl"
+                            padding="sm"
+                            variant="soft"
+                            style={{
+                                animationDelay: `${index * 35}ms`,
+                            }}
                         >
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-white">{bill.name}</p>
-                                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[#9ca3af]">
+                                <p className="mt-1 text-xs uppercase tracking-[0.16em] dashboard-text-muted">
                                     Day {bill.day}
                                 </p>
                             </div>
                             <p className="pl-3 text-sm font-semibold text-white tabular-nums">
                                 ${bill.amount.toFixed(2)}
                             </p>
-                        </div>
+                        </DashboardSurface>
                     ))
                 )}
             </div>
@@ -145,7 +157,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                 {dayLabels.map((label, i) => (
                     <div
                         key={i}
-                        className="text-center text-[10px] uppercase text-[#9ca3af] py-1"
+                        className="py-1 text-center text-[10px] uppercase dashboard-text-muted"
                     >
                         {label}
                     </div>
@@ -172,7 +184,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                             key={calDay.day}
                             className={`
                 relative flex items-center justify-center rounded-lg text-sm py-2 cursor-default
-                transition-all duration-500 ease-out
+                transition-all duration-200 ease-out
                 ${hasBills
                                     ? "border border-[#bef264]/30 bg-[#bef264]/[0.06] text-white font-semibold"
                                     : "border border-white/[0.04] text-[#9ca3af]/60"
@@ -183,7 +195,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                                 if (hasBills) {
                                     setHoveredDay(calDay.day);
                                     const rect = e.currentTarget.getBoundingClientRect();
-                                    const container = e.currentTarget.closest(".glass-card")?.getBoundingClientRect();
+                                    const container = e.currentTarget.closest(".dashboard-surface")?.getBoundingClientRect();
                                     if (container) {
                                         setMousePos({
                                             x: rect.left + rect.width / 2 - container.left,
@@ -204,12 +216,12 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
             </div>
 
             {/* Total expected */}
-            <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
+            <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-4">
                 <span className="text-[10px] uppercase tracking-[0.15em] text-[#9ca3af]">
                     Total Expected
                 </span>
                 <span className="text-xl font-bold text-white tabular-nums">
-                    ${totalExpected.toLocaleString("en-US", {
+                    ${animatedTotalExpected.toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                     })}
@@ -219,7 +231,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
             {/* Hover tooltip */}
             {hoveredDay && hoveredDayData && hoveredDayData.bills.length > 0 && (
                 <div
-                    className="glass-tooltip absolute z-50 hidden min-w-[140px] px-4 py-3 text-sm pointer-events-none sm:block"
+                    className="dashboard-tooltip absolute z-50 hidden min-w-[140px] px-4 py-3 text-sm pointer-events-none sm:block"
                     style={{
                         left: Math.max(16, Math.min(mousePos.x - 70, 200)),
                         top: mousePos.y - 8,
@@ -228,7 +240,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                 >
                     {hoveredDayData.bills.map((bill, i) => (
                         <div key={i} className="flex items-center justify-between gap-4 mb-1 last:mb-0">
-                            <span className="text-[#9ca3af] text-xs truncate">{bill.name}</span>
+                            <span className="text-xs truncate dashboard-text-muted">{bill.name}</span>
                             <span className="text-white font-semibold text-xs tabular-nums">
                                 ${bill.amount.toFixed(2)}
                             </span>
@@ -236,6 +248,6 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                     ))}
                 </div>
             )}
-        </div>
+        </DashboardSurface>
     );
 }

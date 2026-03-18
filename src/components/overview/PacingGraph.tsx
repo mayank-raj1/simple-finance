@@ -17,6 +17,11 @@ import {
     ChartTooltip,
     ChartTooltipContent,
 } from "@/components/ui/chart";
+import {
+    DashboardSectionHeader,
+    DashboardSurface,
+} from "@/components/design-system";
+import { useAnimatedValue } from "@/lib/hooks/useAnimatedValue";
 import { centsToDollars } from "@/lib/utils/money";
 import { PacingChartPoint } from "./pacingGraphData";
 import { usePacingGraphData } from "./usePacingGraphData";
@@ -190,6 +195,15 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                 ? "text-[#bef264]"
                 : "text-[#9ca3af]";
     const headlineToneClass = data?.summary.isOverBudget ? "text-[#ef4444]" : "text-[#bef264]";
+    const animatedTotalSpent = useAnimatedValue(data?.summary.totalSpentCents ?? 0, {
+        duration: 1100,
+    });
+    const animatedHelperValue = useAnimatedValue(
+        data?.summary.helperValueCents ?? 0,
+        {
+            duration: 900,
+        }
+    );
 
     const handleChartMove = (state: ChartInteractionState) => {
         if (!data || isTouchDevice || lockedDay !== null) {
@@ -233,43 +247,49 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
 
     if (loading) {
         return (
-            <div className="glass-card p-8 min-h-[420px] flex items-center justify-center">
+            <DashboardSurface className="min-h-[420px] items-center justify-center" padding="lg">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#bef264]" />
-            </div>
+            </DashboardSurface>
         );
     }
 
     if (error || !data) {
         return (
-            <div className="glass-card p-8 min-h-[320px] flex items-center justify-center">
-                <p className="text-sm text-[#9ca3af]">Unable to load pacing data.</p>
-            </div>
+            <DashboardSurface className="min-h-[320px] items-center justify-center" padding="lg">
+                <p className="text-sm dashboard-text-muted">Unable to load pacing data.</p>
+            </DashboardSurface>
         );
     }
 
     return (
-        <div className="glass-card p-6 sm:p-8" ref={chartRootRef}>
+        <DashboardSurface
+            className="animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
+            padding="lg"
+            ref={chartRootRef}
+        >
             <div className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <p className="mb-2 text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
-                        Monthly Pacing
-                    </p>
+                    <DashboardSectionHeader eyebrow="Monthly Pacing" className="mb-2" />
                     <p
                         className={`text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl ${headlineToneClass}`}
                     >
-                        {formatWholeCurrency(data.summary.totalSpentCents)}
+                        {formatWholeCurrency(animatedTotalSpent)}
                     </p>
                     {data.summary.helperLabel && data.summary.helperValueCents !== null && (
-                        <p className="mt-2 text-sm text-[#9ca3af]">
+                        <p className="mt-2 text-sm dashboard-text-muted">
                             <span className={`font-medium ${helperToneClass}`}>
-                                {formatWholeCurrency(data.summary.helperValueCents)}
+                            {formatWholeCurrency(animatedHelperValue)}
                             </span>{" "}
                             {data.summary.helperLabel}
                         </p>
                     )}
                 </div>
-                <div className="text-left text-sm text-[#9ca3af] lg:text-right">
-                    <div className="mt-3 flex flex-wrap items-center gap-4 text-xs lg:justify-end">
+                <DashboardSurface
+                    className="text-left text-sm dashboard-text-muted lg:text-right"
+                    padding="sm"
+                    variant="soft"
+                >
+                    <div className="flex flex-wrap items-center gap-4 text-xs lg:justify-end">
                         <span className="inline-flex items-center gap-2">
                             <span
                                 className="h-px w-5 rounded-full"
@@ -284,7 +304,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                             </span>
                         )}
                     </div>
-                </div>
+                </DashboardSurface>
             </div>
 
             <ChartContainer
@@ -485,6 +505,6 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                     />
                 </AreaChart>
             </ChartContainer>
-        </div>
+        </DashboardSurface>
     );
 }
