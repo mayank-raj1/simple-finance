@@ -330,11 +330,13 @@ Rules:
 - Remove store numbers, city/state suffixes, phone numbers, and noise.
 - Keep core merchant name only.
 - Use title case.
+- If the merchant is unclear from abbreviations or bank memo formatting, use Google Search grounding to identify the most likely merchant.
 - Confidence should reflect certainty that merchant identity is correct.`;
 
       const ai = await generateStructuredObject({
         prompt,
         schema: geminiCleanupResponseSchema,
+        useGoogleSearchGrounding: true,
       });
       if (ai.cleanedName?.trim()) {
         cleanedName = ai.cleanedName.trim();
@@ -422,12 +424,14 @@ ${recentContext}
 
 Guidelines:
 - Prefer categories with higher weight when multiple matches are plausible.
+- Use Google Search grounding when needed to identify the merchant's business type before choosing a category.
 - If uncertain, return null category with low confidence.
 - Never invent category ids.`;
 
       const ai = await generateStructuredObject({
         prompt,
         schema: geminiCategorizeResponseSchema,
+        useGoogleSearchGrounding: true,
       });
       const proposedId = ai.categoryId || null;
       if (proposedId && validCategoryIds.has(proposedId)) {
@@ -718,11 +722,13 @@ Rules:
 - Return one result for each input id, in any order.
 - Use title case cleaned merchant names.
 - Remove store numbers, city/state suffixes, phone numbers, and noise.
+- If a raw descriptor is ambiguous, use Google Search grounding to identify the merchant and return the canonical merchant name.
 - If uncertain, return a best-effort cleanedName with low confidence.`;
 
       const parsed = await generateStructuredObject({
         prompt,
         schema: geminiBatchCleanupResponseSchema,
+        useGoogleSearchGrounding: true,
       });
 
       aiById = new Map(
@@ -795,12 +801,14 @@ ${items
 
 Rules:
 - Return one result for each input id.
+- Use Google Search grounding when needed to determine the merchant's real-world business type before selecting a category.
 - Never invent category ids.
 - Use null category with low confidence if uncertain.`;
 
       const parsed = await generateStructuredObject({
         prompt,
         schema: geminiBatchCategorizeResponseSchema,
+        useGoogleSearchGrounding: true,
       });
       aiById = new Map(
         parsed.results.map((result) => [

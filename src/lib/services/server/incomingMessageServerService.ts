@@ -182,6 +182,7 @@ Rules:
 - amountText must be a positive decimal string with up to 2 decimals, or null if unknown.
 - entryType must be "debit" for expenses or "credit" for incoming money, or null if unknown.
 - merchant should be the visible merchant/payee name, not memo noise or card details.
+- If merchant identity is ambiguous from message abbreviations, use Google Search grounding to infer the canonical merchant/payee name.
 - If a field is ambiguous, leave it null and add it to missingFields.
 - notes should be short caveats only when helpful.
 
@@ -246,6 +247,7 @@ export async function parseIncomingMessageBatchWithGemini(
       const parsed = await generateStructuredObject({
         prompt: buildParsePrompt(chunk, timezone),
         schema: incomingMessageBatchParseSchema,
+        useGoogleSearchGrounding: true,
       });
 
       const byId = new Map(parsed.results.map((result) => [result.id, result]));
