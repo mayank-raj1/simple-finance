@@ -39,6 +39,7 @@ interface StructuredObjectOptions<TSchema extends z.ZodTypeAny> {
   system?: string;
   maxOutputTokens?: number;
   temperature?: number;
+  useGoogleSearchGrounding?: boolean;
 }
 
 interface TextGenerationOptions {
@@ -46,18 +47,25 @@ interface TextGenerationOptions {
   system?: string;
   maxOutputTokens?: number;
   temperature?: number;
+  useGoogleSearchGrounding?: boolean;
 }
 
 export async function generateStructuredObject<TSchema extends z.ZodTypeAny>(
   options: StructuredObjectOptions<TSchema>
 ): Promise<z.infer<TSchema>> {
+  const googleProvider = getGoogleProvider();
   const result = await generateText({
-    model: getGeminiModel(),
+    model: googleProvider(getGeminiModelName()),
     prompt: options.prompt,
     system: options.system,
     maxOutputTokens: options.maxOutputTokens,
     temperature: options.temperature,
     maxRetries: 2,
+    tools: options.useGoogleSearchGrounding
+      ? {
+          google_search: googleProvider.tools.googleSearch({}),
+        }
+      : undefined,
     output: Output.object({
       schema: options.schema,
     }),
@@ -67,13 +75,19 @@ export async function generateStructuredObject<TSchema extends z.ZodTypeAny>(
 }
 
 export async function generateModelText(options: TextGenerationOptions): Promise<string> {
+  const googleProvider = getGoogleProvider();
   const result = await generateText({
-    model: getGeminiModel(),
+    model: googleProvider(getGeminiModelName()),
     prompt: options.prompt,
     system: options.system,
     maxOutputTokens: options.maxOutputTokens,
     temperature: options.temperature,
     maxRetries: 2,
+    tools: options.useGoogleSearchGrounding
+      ? {
+          google_search: googleProvider.tools.googleSearch({}),
+        }
+      : undefined,
   });
 
   return result.text;
