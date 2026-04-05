@@ -68,8 +68,8 @@ export function DashboardFloatingNav({
             mobileVisibilityClasses
           )}
         >
-          <div className="flex w-full max-w-[calc(100vw-1.5rem)] items-center gap-2">
-            <DashboardFloatingNavCapsule className="flex min-w-0 flex-1 items-center justify-between gap-1 overflow-hidden p-2">
+          <div className="flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-2">
+            <DashboardFloatingNavCapsule className="flex min-w-0 items-center justify-between gap-1 overflow-hidden p-2">
               {navItems.map((item) => (
                 <FloatingNavItem
                   key={item.id}
