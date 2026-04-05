@@ -330,7 +330,10 @@ Rules:
 - Remove store numbers, city/state suffixes, phone numbers, and noise.
 - Keep core merchant name only.
 - Use title case.
-- If the merchant is unclear from abbreviations or bank memo formatting, use Google Search grounding to identify the most likely merchant.
+- If the merchant is unclear from abbreviations or bank memo formatting, you may use Google Search grounding to identify the most likely merchant.
+- When using Google Search grounding, only send a minimal, sanitized candidate merchant/payee name string (for example, "Starbucks" or "Walmart") derived from the input.
+- Do NOT send any transaction amounts, dates, times, locations, transaction memos, notes, descriptions beyond the candidate merchant name, card or account numbers, bank routing numbers, emails, phone numbers, physical addresses, user names, or any other user-specific or sensitive information to Google Search.
+- Even if such sensitive information appears in the raw description or in the consistency context, you must exclude it from anything you send to Google Search; use only the cleaned merchant/payee name string.
 - Confidence should reflect certainty that merchant identity is correct.`;
 
       const ai = await generateStructuredObject({
