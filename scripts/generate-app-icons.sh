@@ -23,14 +23,16 @@ fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-master="$tmp_dir/master.png"
+tab_icon="$tmp_dir/tab-icon.png"
+pwa_icon="$tmp_dir/pwa-icon.png"
 
-magick "$background" "$foreground" -compose over -composite "$master"
+cp "$foreground" "$tab_icon"
+magick "$background" "$foreground" -compose over -composite "$pwa_icon"
 
-magick "$master" -define icon:auto-resize=16,32,48 "$repo_root/src/app/favicon.ico"
-magick "$master" -resize 512x512 "$repo_root/src/app/icon.png"
-magick "$master" -resize 180x180 "$repo_root/src/app/apple-icon.png"
-magick "$master" -resize 192x192 "$repo_root/public/icon-192x192.png"
-magick "$master" -resize 512x512 "$repo_root/public/icon-512x512.png"
+magick "$tab_icon" -define icon:auto-resize=16,32,48 "$repo_root/src/app/favicon.ico"
+magick "$tab_icon" -resize 512x512 "$repo_root/src/app/icon.png"
+magick "$pwa_icon" -resize 180x180 "$repo_root/src/app/apple-icon.png"
+magick "$pwa_icon" -resize 192x192 "$repo_root/public/icon-192x192.png"
+magick "$pwa_icon" -resize 512x512 "$repo_root/public/icon-512x512.png"
 
-echo "Generated app icons from icon-bg.png + icon.png"
+echo "Generated tab icons from icon.png and install icons from icon-bg.png + icon.png"
