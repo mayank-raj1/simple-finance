@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "generate:icons": "bash scripts/generate-app-icons.sh",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run"

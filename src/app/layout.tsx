@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -9,8 +9,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  applicationName: "Simple Finance",
   title: "Simple Finance",
   description: "Personal finance management made simple",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0B0B0B",
 };
 
 export default function RootLayout({
