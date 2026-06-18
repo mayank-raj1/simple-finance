@@ -62,8 +62,8 @@ NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 
 # Gemini AI Configuration (server-only, Gemini JS SDK)
 GEMINI_API_KEY=your_gemini_api_key
-# Optional model override (default is gemini-1.5-flash)
-# GEMINI_MODEL=gemini-1.5-flash
+# Optional model override (default is gemini-3.1-flash-lite)
+# GEMINI_MODEL=gemini-3.1-flash-lite
 
 # Firebase Admin SDK credentials for authenticated AI routes
 FIREBASE_ADMIN_PROJECT_ID=your_project_id
