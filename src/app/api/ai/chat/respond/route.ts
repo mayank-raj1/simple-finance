@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logApiFailure } from "@/lib/services/server/loggingService";
 import { z } from "zod";
 import { requireAuthenticatedUser, RequestAuthError } from "@/lib/server/auth";
 import { sendChatMessageServer } from "@/lib/services/server/chatAiServerService";
@@ -9,8 +10,11 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
+  let userId: string | undefined;
+
   try {
-    const { userId } = await requireAuthenticatedUser(request);
+    ({ userId } = await requireAuthenticatedUser(request));
     const body = requestSchema.parse(await request.json());
     const response = await sendChatMessageServer(userId, body.chatId, body.message);
     return NextResponse.json({ response });
@@ -25,6 +29,14 @@ export async function POST(request: NextRequest) {
       );
     }
     console.error("Chat response failed", error);
+    logApiFailure({
+      route: "/api/ai/chat/respond",
+      method: request.method,
+      error,
+      userId,
+      status: 500,
+      durationMs: Date.now() - startedAt,
+    });
     const details =
       process.env.NODE_ENV === "development" && error instanceof Error
         ? error.message
