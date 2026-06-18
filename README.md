@@ -72,6 +72,7 @@ FIREBASE_ADMIN_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your_project_id.iam.gservice
 FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n"
 # Optional alternative: full service-account JSON (raw JSON string or base64 JSON)
 # FIREBASE_ADMIN_CREDENTIALS_JSON=
+
 ```
 
 ### 4. Firebase Console Setup
@@ -89,6 +90,15 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 ---
+
+
+## 🧾 Application Logging
+
+Server-side application logs are written to Firestore through the Firebase Admin SDK. Log events are stored in the top-level `eventLogs` collection.
+
+Each log document includes a standard shape with severity, source (`api`, `model`, or `system`), event name, message, optional `userId`, operation, duration, metadata, and serialized error details. AI model calls currently log both success and failure events, while AI API routes log unhandled 500-level failures so production issues can be audited without relying only on console output.
+
+Because logging is fire-and-forget, request handlers do not wait for the Firestore write to complete. If a log write fails, the failure is reported to `console.error` and the original API/model flow continues.
 
 ## 📂 Documentation
 

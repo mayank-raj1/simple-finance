@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logApiFailure } from "@/lib/services/server/loggingService";
 import { ZodError } from "zod";
 import { cleanupMerchant } from "@/lib/services/aiPipelineService";
 import { cleanupRequestSchema } from "@/lib/types/aiImport";
 import { requireAuthenticatedUser, RequestAuthError } from "@/lib/server/auth";
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
+  let userId: string | undefined;
+
   try {
-    const { userId } = await requireAuthenticatedUser(request);
+    ({ userId } = await requireAuthenticatedUser(request));
     const body = cleanupRequestSchema.parse(await request.json());
 
     const result = await cleanupMerchant(userId, body.rawDescription, {
@@ -27,6 +31,14 @@ export async function POST(request: NextRequest) {
       );
     }
     console.error("Merchant cleanup failed", error);
+    logApiFailure({
+      route: "/api/ai/merchant/cleanup",
+      method: request.method,
+      error,
+      userId,
+      status: 500,
+      durationMs: Date.now() - startedAt,
+    });
     const details =
       process.env.NODE_ENV === "development" && error instanceof Error
         ? error.message

@@ -127,6 +127,8 @@ export async function sendChatMessageServer(
   const response = (await generateModelText({
     system: getSystemPrompt(),
     prompt: `${context}\n\nUser question: ${userMessage}`,
+    operation: "chat.response",
+    userId,
   })).trim();
   await addChatMessageServer(userId, chatId, "assistant", response);
   return response;
@@ -148,6 +150,7 @@ Examples:
     const { title } = await generateStructuredObject({
       prompt,
       schema: chatTitleSchema,
+      operation: "chat.title",
     });
     const cleanTitle = title.replace(/^["']|["']$/g, "");
     if (cleanTitle.length > 50) return `${cleanTitle.slice(0, 47)}...`;
