@@ -159,23 +159,22 @@ export async function generateStructuredObject<TSchema extends z.ZodTypeAny>(
     });
     return parsed;
   } catch (error) {
-    logEvent({
-      severity: "error",
-      source: "model",
-      event: "model.failure",
-      message: `${operation} failed`,
-      userId: options.userId,
-      operation,
-      durationMs: Date.now() - startedAt,
-      metadata: getModelFailureMetadata({
-        modelName,
-        structured: true,
-        googleSearchGrounding: Boolean(options.useGoogleSearchGrounding),
-        error,
-      }),
-      error,
-    });
-    throw error;
+   logEvent({
+     severity: "error",
+     source: "model",
+     event: "model.failure",
+     message: `${operation} failed`,
+     userId: options.userId,
+     operation,
+     durationMs: Date.now() - startedAt,
+     metadata: getModelFailureMetadata({
+       modelName,
+       structured: true,
+       googleSearchGrounding: Boolean(options.useGoogleSearchGrounding),
+       error,
+     }),
+   });
+   throw error;
   }
 }
 
@@ -212,22 +211,21 @@ export async function generateModelText(options: TextGenerationOptions): Promise
     });
     return result.text;
   } catch (error) {
-    logEvent({
-      severity: "error",
-      source: "model",
-      event: "model.failure",
-      message: `${operation} failed`,
-      userId: options.userId,
-      operation,
-      durationMs: Date.now() - startedAt,
-      metadata: getModelFailureMetadata({
-        modelName,
-        structured: false,
-        googleSearchGrounding: Boolean(options.useGoogleSearchGrounding),
-        error,
-      }),
-      error,
-    });
-    throw error;
+   logEvent({
+     severity: "error",
+     source: "model",
+     event: "model.failure",
+     message: `${operation} failed`,
+     userId: options.userId,
+     operation,
+     durationMs: Date.now() - startedAt,
+     metadata: getModelFailureMetadata({
+       modelName,
+       structured: false,
+       googleSearchGrounding: Boolean(options.useGoogleSearchGrounding),
+       error,
+     }),
+   });
+   throw error;
   }
 }
