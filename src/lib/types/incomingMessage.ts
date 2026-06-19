@@ -21,6 +21,7 @@ export type IncomingRequiredField = (typeof INCOMING_REQUIRED_FIELDS)[number];
 
 export interface IncomingMessageSettings {
   defaultImportSourceId: string | null;
+  autoImportReady: boolean;
   activeTokenHash?: string | null;
   tokenCreatedAt?: Timestamp | null;
   tokenLastUsedAt?: Timestamp | null;
@@ -106,6 +107,7 @@ export interface IncomingMessageReviewResponse {
 
 export interface IncomingMessageSettingsResponse {
   defaultImportSourceId: string | null;
+  autoImportReady: boolean;
   hasActiveToken: boolean;
   tokenCreatedAtIso: string | null;
   tokenLastUsedAtIso: string | null;
@@ -114,6 +116,7 @@ export interface IncomingMessageSettingsResponse {
 export interface IncomingMessageProcessResponse {
   processedCount: number;
   claimedCount: number;
+  autoImportedCount: number;
   shouldRedirectToReview: boolean;
   summary: IncomingMessageSummary;
 }
@@ -159,6 +162,7 @@ export const incomingMessageProcessRequestSchema = z.object({
 
 export const incomingMessageSettingsUpdateSchema = z.object({
   defaultImportSourceId: z.string().nullable(),
+  autoImportReady: z.boolean().default(false),
 });
 
 export const incomingMessageCommitRequestSchema = z.object({

@@ -44,11 +44,11 @@ export async function getIncomingMessageSettingsRequest(): Promise<IncomingMessa
 }
 
 export async function saveIncomingMessageSettingsRequest(
-  defaultImportSourceId: string | null
+  settings: Pick<IncomingMessageSettingsResponse, "defaultImportSourceId" | "autoImportReady">
 ): Promise<IncomingMessageSettingsResponse> {
   const response = await fetchWithFirebaseAuth("/api/incoming/settings", {
     method: "POST",
-    body: JSON.stringify({ defaultImportSourceId }),
+    body: JSON.stringify(settings),
   });
 
   return parseJsonResponse<IncomingMessageSettingsResponse>(response);

@@ -125,7 +125,23 @@ export function IncomingTransactionsPageClient() {
 
   const handleCheckAgain = async () => {
     try {
-      await processQueueAndSync();
+      const result = await processQueueAndSync();
+      const messages = [
+        result.autoImportedCount > 0
+          ? `Imported ${result.autoImportedCount} ready transaction${
+              result.autoImportedCount !== 1 ? "s" : ""
+            }.`
+          : null,
+        result.summary.awaitingReview > 0
+          ? `${result.summary.awaitingReview} transaction${
+              result.summary.awaitingReview !== 1 ? "s" : ""
+            } still need review.`
+          : null,
+      ].filter((message): message is string => Boolean(message));
+
+      if (messages.length > 0) {
+        toast.success(messages.join(" "));
+      }
     } catch (processError) {
       toast.error(processError instanceof Error ? processError.message : "Failed to process queued messages.");
     }
@@ -166,7 +182,7 @@ export function IncomingTransactionsPageClient() {
 
       {items.length === 0 && !checking ? (
         <DashboardEmptyState
-          description="Process the queue to pull in new messages, or return later after another sender posts a transaction message."
+          description="Process the queue to pull in new messages. If auto import is enabled, ready transactions may already be imported."
           icon={Inbox}
           title="No queued messages to review"
         >
