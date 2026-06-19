@@ -243,20 +243,37 @@ export async function parseIncomingMessageBatchWithGemini(
   }
 
   const chunkResults = await mapWithConcurrency(chunks, PARSE_BATCH_CONCURRENCY, async (chunk) => {
-    try {
-      const parsed = await generateStructuredObject({
-        prompt: buildParsePrompt(chunk, timezone),
-        schema: incomingMessageBatchParseSchema,
-        useGoogleSearchGrounding: true,
-      });
-
+    const buildChunkResult = (parsed: { results: IncomingMessageParseResult[] }) => {
       const byId = new Map(parsed.results.map((result) => [result.id, result]));
       return chunk.reduce<Record<string, IncomingMessageParseResult>>((acc, item) => {
         acc[item.id] = byId.get(item.id) || createFallbackParseResult(item.id, "Model omitted this item.");
         return acc;
       }, {});
-    } catch (error) {
-      console.error("Incoming message parse batch failed", error);
+    };
+    const prompt = buildParsePrompt(chunk, timezone);
+
+    try {
+      const parsed = await generateStructuredObject({
+        prompt,
+        schema: incomingMessageBatchParseSchema,
+        useGoogleSearchGrounding: true,
+      });
+
+      return buildChunkResult(parsed);
+    } catch (groundedError) {
+      console.warn("Incoming message grounded parse failed; retrying without search grounding", groundedError);
+      try {
+        const parsed = await generateStructuredObject({
+          prompt,
+          schema: incomingMessageBatchParseSchema,
+          useGoogleSearchGrounding: false,
+        });
+
+        return buildChunkResult(parsed);
+      } catch (error) {
+        console.error("Incoming message parse batch failed", error);
+      }
+
       return chunk.reduce<Record<string, IncomingMessageParseResult>>((acc, item) => {
         acc[item.id] = createFallbackParseResult(item.id, "Model could not parse this message.");
         return acc;

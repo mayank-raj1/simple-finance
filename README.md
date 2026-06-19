@@ -28,7 +28,7 @@ A modern, powerful, and intuitive personal finance management application built 
 - **Framework**: [Next.js 15 (App Router)](https://nextjs.org/)
 - **Database**: [Google Firestore](https://firebase.google.com/products/firestore)
 - **Auth**: [Firebase Authentication (Google Sign-In)](https://firebase.google.com/products/auth)
-- **AI**: [Google Gemini 1.5 Flash](https://aistudio.google.com/)
+- **AI**: [Google Gemini 3.5 Flash](https://aistudio.google.com/)
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/)
 - **Charts**: [Recharts](https://recharts.org/)
 - **Icons**: [Lucide React](https://lucide.dev/)
@@ -62,8 +62,8 @@ NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 
 # Gemini AI Configuration (server-only, Gemini JS SDK)
 GEMINI_API_KEY=your_gemini_api_key
-# Optional model override (default is gemini-1.5-flash)
-# GEMINI_MODEL=gemini-1.5-flash
+# Optional model override (default is gemini-3.5-flash)
+# GEMINI_MODEL=gemini-3.5-flash
 
 # Firebase Admin SDK credentials for authenticated AI routes
 FIREBASE_ADMIN_PROJECT_ID=your_project_id

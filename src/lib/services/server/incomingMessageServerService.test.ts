@@ -271,6 +271,62 @@ describe("incomingMessageServerService", () => {
     });
   });
 
+  it("retries incoming parsing without search grounding when grounded parsing fails", async () => {
+    const items = [
+      {
+        id: "msg-1",
+        rawMessage: "2$ spend on china express",
+        receivedAt: fakeTimestamp,
+      },
+    ];
+
+    generateStructuredObject
+      .mockRejectedValueOnce(Object.assign(new Error("Quota exceeded"), { statusCode: 429 }))
+      .mockResolvedValueOnce({
+        results: [
+          {
+            id: "msg-1",
+            status: "parsed",
+            extracted: {
+              dateIso: "2026-03-13",
+              merchant: "China Express",
+              amountText: "2.00",
+              entryType: "debit",
+            },
+            fieldConfidence: {
+              date: 0.8,
+              merchant: 0.95,
+              amount: 0.95,
+              entryType: 0.95,
+            },
+            missingFields: [],
+            notes: [],
+          },
+        ],
+      });
+
+    const result = await parseIncomingMessageBatchWithGemini(items, "America/Toronto");
+
+    expect(generateStructuredObject).toHaveBeenCalledTimes(2);
+    expect(generateStructuredObject).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ useGoogleSearchGrounding: true })
+    );
+    expect(generateStructuredObject).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ useGoogleSearchGrounding: false })
+    );
+    expect(result["msg-1"]).toMatchObject({
+      status: "parsed",
+      extracted: {
+        merchant: "China Express",
+        amountText: "2.00",
+        entryType: "debit",
+      },
+      missingFields: [],
+    });
+  });
+
   it("creates actionable review drafts for partial parse results", () => {
     const transaction = createIncomingSeedTransaction(
       {
