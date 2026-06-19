@@ -55,6 +55,13 @@ type StoredIncomingMessage = {
   importedTransactionId?: string | null;
 };
 
+type IncomingMessageCommitCandidate = {
+  incomingMessageId: string;
+  importSourceId: string | null;
+  importSourceName: string | null;
+  transaction: ParsedTransaction;
+};
+
 type StoredIncomingReviewDraft = {
   id: string;
   name: string;
@@ -125,6 +132,7 @@ function getIncomingSettings(
 
   return {
     defaultImportSourceId: settings.defaultImportSourceId ?? null,
+    autoImportReady: settings.autoImportReady ?? false,
     activeTokenHash: settings.activeTokenHash ?? null,
     tokenCreatedAt: settings.tokenCreatedAt ?? null,
     tokenLastUsedAt: settings.tokenLastUsedAt ?? null,
@@ -134,6 +142,7 @@ function getIncomingSettings(
 function createIncomingSettingsResponse(settings: IncomingMessageSettings): IncomingMessageSettingsResponse {
   return {
     defaultImportSourceId: settings.defaultImportSourceId ?? null,
+    autoImportReady: settings.autoImportReady ?? false,
     hasActiveToken: Boolean(settings.activeTokenHash),
     tokenCreatedAtIso: formatTimestamp(settings.tokenCreatedAt ?? null),
     tokenLastUsedAtIso: formatTimestamp(settings.tokenLastUsedAt ?? null),
@@ -620,10 +629,10 @@ export async function getIncomingMessageSettingsServer(
 
 export async function updateIncomingMessageSettingsServer(
   userId: string,
-  defaultImportSourceId: string | null
+  settings: Pick<IncomingMessageSettings, "defaultImportSourceId" | "autoImportReady">
 ): Promise<IncomingMessageSettingsResponse> {
-  if (defaultImportSourceId) {
-    const importSource = await getImportSourceServer(userId, defaultImportSourceId);
+  if (settings.defaultImportSourceId) {
+    const importSource = await getImportSourceServer(userId, settings.defaultImportSourceId);
     if (!importSource) {
       throw new Error("Selected import source was not found.");
     }
@@ -632,7 +641,8 @@ export async function updateIncomingMessageSettingsServer(
   await getUserDocRef(userId).set(
     {
       incomingMessageSettings: {
-        defaultImportSourceId,
+        defaultImportSourceId: settings.defaultImportSourceId,
+        autoImportReady: settings.autoImportReady,
         updatedAt: FieldValue.serverTimestamp(),
       },
       updatedAt: FieldValue.serverTimestamp(),
@@ -681,6 +691,7 @@ export async function generateIncomingMessageTokenServer(
     {
       incomingMessageSettings: {
         defaultImportSourceId: currentSettings.defaultImportSourceId,
+        autoImportReady: currentSettings.autoImportReady,
         activeTokenHash: tokenHash,
         tokenCreatedAt: now,
         tokenLastUsedAt: null,
@@ -722,6 +733,7 @@ export async function revokeIncomingMessageTokenServer(
     {
       incomingMessageSettings: {
         defaultImportSourceId: currentSettings.defaultImportSourceId,
+        autoImportReady: currentSettings.autoImportReady,
         activeTokenHash: null,
         tokenCreatedAt: null,
         tokenLastUsedAt: null,
@@ -795,6 +807,7 @@ export async function enqueueIncomingMessageServer(
     {
       incomingMessageSettings: {
         defaultImportSourceId: incomingSettings.defaultImportSourceId,
+        autoImportReady: incomingSettings.autoImportReady,
         activeTokenHash: incomingSettings.activeTokenHash,
         tokenCreatedAt: incomingSettings.tokenCreatedAt ?? null,
         tokenLastUsedAt: now,
@@ -804,6 +817,72 @@ export async function enqueueIncomingMessageServer(
     { merge: true }
   );
   await batch.commit();
+}
+
+async function commitIncomingMessageTransactionsServer(
+  userId: string,
+  candidates: IncomingMessageCommitCandidate[]
+): Promise<number> {
+  if (candidates.length === 0) {
+    return 0;
+  }
+
+  const groupedBySource = new Map<
+    string,
+    {
+      importSourceId: string | null;
+      importSourceName: string | null;
+      items: IncomingMessageCommitCandidate[];
+    }
+  >();
+
+  for (const candidate of candidates) {
+    const reviewIssues = validateParsedTransactionReview(candidate.transaction);
+    if (reviewIssues.some((issue) => issue.severity === "error")) {
+      throw new Error("Resolve validation issues before importing queued messages.");
+    }
+
+    const key = `${candidate.importSourceId ?? "none"}:${candidate.importSourceName ?? ""}`;
+    const group = groupedBySource.get(key);
+    if (group) {
+      group.items.push(candidate);
+      continue;
+    }
+
+    groupedBySource.set(key, {
+      importSourceId: candidate.importSourceId,
+      importSourceName: candidate.importSourceName,
+      items: [candidate],
+    });
+  }
+
+  let imported = 0;
+  for (const group of groupedBySource.values()) {
+    const result = await createBulkTransactionsServer(
+      userId,
+      group.importSourceId,
+      group.items.map((item) => item.transaction),
+      group.importSourceName || undefined
+    );
+    imported += result.imported;
+
+    const batch = adminDb().batch();
+    group.items.forEach((item, index) => {
+      batch.set(
+        getIncomingMessagesCollection(userId).doc(item.incomingMessageId),
+        {
+          status: "imported",
+          importedAt: FieldValue.serverTimestamp(),
+          importedTransactionId: result.transactionIds[index] || null,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    });
+    await batch.commit();
+  }
+
+  return imported;
 }
 
 export async function processIncomingMessagesServer(
@@ -818,10 +897,14 @@ export async function processIncomingMessagesServer(
     return {
       processedCount: 0,
       claimedCount: 0,
+      autoImportedCount: 0,
       shouldRedirectToReview: summary.awaitingReview > 0,
       summary,
     };
   }
+
+  const userSnapshot = await getUserDocRef(userId).get();
+  const incomingSettings = getIncomingSettings(userSnapshot.data());
 
   const parseResults = await parseIncomingMessageBatchWithGemini(
     claimedMessages.map((message) => ({
@@ -932,10 +1015,35 @@ export async function processIncomingMessagesServer(
   }
   await batch.commit();
 
+  let autoImportedCount = 0;
+  if (incomingSettings.autoImportReady) {
+    const autoImportCandidates = claimedMessages
+      .map((message): IncomingMessageCommitCandidate | null => {
+        const preparedTransaction = preparedTransactionsById.get(message.id);
+        if (!preparedTransaction || (preparedTransaction.reviewIssues || []).length > 0) {
+          return null;
+        }
+
+        return {
+          incomingMessageId: message.id,
+          importSourceId: message.importSourceId,
+          importSourceName: message.importSourceName,
+          transaction: {
+            ...preparedTransaction,
+            selected: true,
+          },
+        };
+      })
+      .filter((candidate): candidate is IncomingMessageCommitCandidate => Boolean(candidate));
+
+    autoImportedCount = await commitIncomingMessageTransactionsServer(userId, autoImportCandidates);
+  }
+
   const summary = await getIncomingMessageSummaryServer(userId);
   return {
     processedCount: claimedMessages.length,
     claimedCount: claimedMessages.length,
+    autoImportedCount,
     shouldRedirectToReview: summary.awaitingReview > 0,
     summary,
   };
@@ -969,18 +1077,7 @@ export async function commitIncomingMessageReviewServer(
   const snapshots = await Promise.all(
     selectedItems.map((item) => getIncomingMessagesCollection(userId).doc(item.incomingMessageId).get())
   );
-
-  const groupedBySource = new Map<
-    string,
-    {
-      importSourceId: string | null;
-      importSourceName: string | null;
-      items: Array<{
-        incomingMessageId: string;
-        transaction: ParsedTransaction;
-      }>;
-    }
-  >();
+  const candidates: IncomingMessageCommitCandidate[] = [];
 
   for (let index = 0; index < selectedItems.length; index += 1) {
     const snapshot = snapshots[index];
@@ -1014,60 +1111,15 @@ export async function commitIncomingMessageReviewServer(
       categoryDecision: selectedItem.transaction.categoryDecision,
     };
 
-    const reviewIssues = validateParsedTransactionReview(transaction);
-    if (reviewIssues.some((issue) => issue.severity === "error")) {
-      throw new Error("Resolve validation issues before importing queued messages.");
-    }
-
-    const key = `${data.importSourceId ?? "none"}:${data.importSourceName ?? ""}`;
-    const group = groupedBySource.get(key);
-    if (group) {
-      group.items.push({
-        incomingMessageId: selectedItem.incomingMessageId,
-        transaction,
-      });
-      continue;
-    }
-
-    groupedBySource.set(key, {
+    candidates.push({
+      incomingMessageId: selectedItem.incomingMessageId,
       importSourceId: data.importSourceId ?? null,
       importSourceName: data.importSourceName ?? null,
-      items: [
-        {
-          incomingMessageId: selectedItem.incomingMessageId,
-          transaction,
-        },
-      ],
+      transaction,
     });
   }
 
-  let imported = 0;
-  for (const group of groupedBySource.values()) {
-    const result = await createBulkTransactionsServer(
-      userId,
-      group.importSourceId,
-      group.items.map((item) => item.transaction),
-      group.importSourceName || undefined
-    );
-    imported += result.imported;
-
-    const batch = adminDb().batch();
-    group.items.forEach((item, index) => {
-      batch.set(
-        getIncomingMessagesCollection(userId).doc(item.incomingMessageId),
-        {
-          status: "imported",
-          importedAt: FieldValue.serverTimestamp(),
-          importedTransactionId: result.transactionIds[index] || null,
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
-    });
-    await batch.commit();
-  }
-
-  return { imported };
+  return { imported: await commitIncomingMessageTransactionsServer(userId, candidates) };
 }
 
 export async function discardIncomingMessagesServer(

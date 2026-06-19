@@ -1,4 +1,5 @@
 import type { Timestamp } from "firebase-admin/firestore";
+import type { ParsedTransaction } from "@/lib/types/import";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -63,9 +64,12 @@ import {
   commitIncomingMessageReviewServer,
   createIncomingSeedTransaction,
   discardIncomingMessagesServer,
+  getIncomingMessageSettingsServer,
   getIncomingMessageReviewServer,
   getIncomingMessageSummaryServer,
   parseIncomingMessageBatchWithGemini,
+  processIncomingMessagesServer,
+  updateIncomingMessageSettingsServer,
 } from "@/lib/services/server/incomingMessageServerService";
 
 const fakeTimestamp = {
@@ -74,7 +78,9 @@ const fakeTimestamp = {
 
 type StoredIncomingMessageFixture = {
   status: string;
+  rawMessage?: string;
   receivedAt?: Timestamp | null;
+  processingStartedAt?: Timestamp | null;
   parseStatus?: "parsed" | "partial" | "unparsed" | null;
   fieldConfidence?: {
     date: number | null;
@@ -146,10 +152,21 @@ function createStoredReviewMessage(
   };
 }
 
-function setupIncomingMessageDb(messages: Record<string, StoredIncomingMessageFixture>) {
+function setupIncomingMessageDb(
+  messages: Record<string, StoredIncomingMessageFixture>,
+  userData: Record<string, unknown> = {}
+) {
   const batch = {
-    set: vi.fn(),
-    update: vi.fn(),
+    set: vi.fn((ref: { id: string }, data: Partial<StoredIncomingMessageFixture>) => {
+      if (messages[ref.id]) {
+        messages[ref.id] = { ...messages[ref.id], ...data };
+      }
+    }),
+    update: vi.fn((ref: { id: string }, data: Partial<StoredIncomingMessageFixture>) => {
+      if (messages[ref.id]) {
+        messages[ref.id] = { ...messages[ref.id], ...data };
+      }
+    }),
     commit: vi.fn(async () => undefined),
   };
 
@@ -161,8 +178,9 @@ function setupIncomingMessageDb(messages: Record<string, StoredIncomingMessageFi
     }
   >();
 
-  const messageCollection = {
-    where: vi.fn((_field: string, _operator: string, status: string) => ({
+  const createStatusQuery = (status: string) => {
+    const query = {
+      limit: vi.fn(() => query),
       get: vi.fn(async () =>
         createQuerySnapshot(
           Object.entries(messages).filter(([, data]) => data.status === status) as Array<
@@ -170,7 +188,12 @@ function setupIncomingMessageDb(messages: Record<string, StoredIncomingMessageFi
           >
         )
       ),
-    })),
+    };
+    return query;
+  };
+
+  const messageCollection = {
+    where: vi.fn((_field: string, _operator: string, status: string) => createStatusQuery(status)),
     doc: vi.fn((id: string) => {
       const existingRef = docRefs.get(id);
       if (existingRef) {
@@ -188,8 +211,15 @@ function setupIncomingMessageDb(messages: Record<string, StoredIncomingMessageFi
 
   const userDocRef = {
     collection: vi.fn(() => messageCollection),
-    get: vi.fn(async () => ({ data: () => ({}) })),
-    set: vi.fn(),
+    get: vi.fn(async () => ({ data: () => userData })),
+    set: vi.fn(
+      async (data: { incomingMessageSettings?: Record<string, unknown> }) => {
+        userData.incomingMessageSettings = {
+          ...((userData.incomingMessageSettings as Record<string, unknown> | undefined) || {}),
+          ...(data.incomingMessageSettings || {}),
+        };
+      }
+    ),
   };
 
   const db = {
@@ -203,7 +233,22 @@ function setupIncomingMessageDb(messages: Record<string, StoredIncomingMessageFi
       };
     }),
     batch: vi.fn(() => batch),
-    runTransaction: vi.fn(),
+    runTransaction: vi.fn(
+      async (
+        callback: (transaction: {
+          get: (ref: { id: string }) => Promise<ReturnType<typeof createDocSnapshot>>;
+          update: (ref: { id: string }, data: Partial<StoredIncomingMessageFixture>) => void;
+        }) => unknown
+      ) =>
+        callback({
+          get: async (ref) => createDocSnapshot(ref.id, messages[ref.id]),
+          update: (ref, data) => {
+            if (messages[ref.id]) {
+              messages[ref.id] = { ...messages[ref.id], ...data };
+            }
+          },
+        })
+    ),
   };
 
   adminDb.mockReturnValue(db);
@@ -211,6 +256,7 @@ function setupIncomingMessageDb(messages: Record<string, StoredIncomingMessageFi
   return {
     batch,
     docRefs,
+    userDocRef,
   };
 }
 
@@ -221,6 +267,59 @@ describe("incomingMessageServerService", () => {
     getRulesServer.mockResolvedValue([]);
     getImportSourceServer.mockResolvedValue(null);
     createBulkTransactionsServer.mockResolvedValue({ imported: 0, transactionIds: [] });
+  });
+
+  it("defaults missing auto-import settings to false", async () => {
+    setupIncomingMessageDb(
+      {},
+      {
+        incomingMessageSettings: {
+          defaultImportSourceId: "source-1",
+        },
+      }
+    );
+
+    const settings = await getIncomingMessageSettingsServer("user-1");
+
+    expect(settings).toMatchObject({
+      defaultImportSourceId: "source-1",
+      autoImportReady: false,
+      hasActiveToken: false,
+    });
+  });
+
+  it("saves the incoming default source and auto-import preference", async () => {
+    const { userDocRef } = setupIncomingMessageDb(
+      {},
+      {
+        incomingMessageSettings: {
+          defaultImportSourceId: "source-old",
+          autoImportReady: false,
+          activeTokenHash: "token-hash-1",
+        },
+      }
+    );
+    getImportSourceServer.mockResolvedValue({ id: "source-1", name: "Visa" });
+
+    const settings = await updateIncomingMessageSettingsServer("user-1", {
+      defaultImportSourceId: "source-1",
+      autoImportReady: true,
+    });
+
+    expect(userDocRef.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        incomingMessageSettings: expect.objectContaining({
+          defaultImportSourceId: "source-1",
+          autoImportReady: true,
+        }),
+      }),
+      { merge: true }
+    );
+    expect(settings).toMatchObject({
+      defaultImportSourceId: "source-1",
+      autoImportReady: true,
+      hasActiveToken: true,
+    });
   });
 
   it("batches structured parsing into chunks and fills in omitted items", async () => {
@@ -373,6 +472,206 @@ describe("incomingMessageServerService", () => {
           severity: "warning",
         }),
       ])
+    );
+  });
+
+  it("keeps ready processed messages in review when auto-import is disabled", async () => {
+    const { batch } = setupIncomingMessageDb(
+      {
+        "msg-ready": {
+          status: "queued",
+          rawMessage: "Coffee Shop $4.50 debit today",
+          receivedAt: fakeTimestamp,
+          importSourceId: "source-1",
+          importSourceName: "Visa",
+        },
+      },
+      {
+        incomingMessageSettings: {
+          defaultImportSourceId: "source-1",
+          autoImportReady: false,
+        },
+      }
+    );
+    generateStructuredObject.mockResolvedValueOnce({
+      results: [
+        {
+          id: "msg-ready",
+          status: "parsed",
+          extracted: {
+            dateIso: "2026-03-13",
+            merchant: "Coffee Shop",
+            amountText: "4.50",
+            entryType: "debit",
+          },
+          fieldConfidence: {
+            date: 0.9,
+            merchant: 0.91,
+            amount: 0.93,
+            entryType: 0.88,
+          },
+          missingFields: [],
+          notes: [],
+        },
+      ],
+    });
+    prepareTransactionsForImportReview.mockImplementation(async ({ transactions }: { transactions: ParsedTransaction[] }) => ({
+      transactions,
+    }));
+
+    const result = await processIncomingMessagesServer("user-1", "America/Toronto");
+
+    expect(result).toMatchObject({
+      processedCount: 1,
+      claimedCount: 1,
+      autoImportedCount: 0,
+      summary: {
+        awaitingReview: 1,
+      },
+    });
+    expect(createBulkTransactionsServer).not.toHaveBeenCalled();
+    expect(batch.set).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "msg-ready" }),
+      expect.objectContaining({
+        status: "awaiting_review",
+      }),
+      { merge: true }
+    );
+  });
+
+  it("auto-imports only zero-issue processed messages when auto-import is enabled", async () => {
+    const { batch } = setupIncomingMessageDb(
+      {
+        "msg-ready": {
+          status: "queued",
+          rawMessage: "Coffee Shop $4.50 debit today",
+          receivedAt: fakeTimestamp,
+          importSourceId: "source-1",
+          importSourceName: "Visa",
+        },
+        "msg-warning": {
+          status: "queued",
+          rawMessage: "Bookstore $12.00 debit today maybe work",
+          receivedAt: fakeTimestamp,
+          importSourceId: "source-1",
+          importSourceName: "Visa",
+        },
+        "msg-error": {
+          status: "queued",
+          rawMessage: "Paid utilities today debit",
+          receivedAt: fakeTimestamp,
+          importSourceId: "source-1",
+          importSourceName: "Visa",
+        },
+      },
+      {
+        incomingMessageSettings: {
+          defaultImportSourceId: "source-1",
+          autoImportReady: true,
+        },
+      }
+    );
+    generateStructuredObject.mockResolvedValueOnce({
+      results: [
+        {
+          id: "msg-ready",
+          status: "parsed",
+          extracted: {
+            dateIso: "2026-03-13",
+            merchant: "Coffee Shop",
+            amountText: "4.50",
+            entryType: "debit",
+          },
+          fieldConfidence: {
+            date: 0.9,
+            merchant: 0.91,
+            amount: 0.93,
+            entryType: 0.88,
+          },
+          missingFields: [],
+          notes: [],
+        },
+        {
+          id: "msg-warning",
+          status: "parsed",
+          extracted: {
+            dateIso: "2026-03-13",
+            merchant: "Bookstore",
+            amountText: "12.00",
+            entryType: "debit",
+          },
+          fieldConfidence: {
+            date: 0.9,
+            merchant: 0.91,
+            amount: 0.93,
+            entryType: 0.88,
+          },
+          missingFields: [],
+          notes: ["Merchant may need review."],
+        },
+        {
+          id: "msg-error",
+          status: "partial",
+          extracted: {
+            dateIso: "2026-03-13",
+            merchant: "Utilities",
+            amountText: null,
+            entryType: "debit",
+          },
+          fieldConfidence: {
+            date: 0.9,
+            merchant: 0.91,
+            amount: null,
+            entryType: 0.88,
+          },
+          missingFields: ["amount"],
+          notes: [],
+        },
+      ],
+    });
+    prepareTransactionsForImportReview.mockImplementation(async ({ transactions }: { transactions: ParsedTransaction[] }) => ({
+      transactions,
+    }));
+    createBulkTransactionsServer.mockResolvedValue({ imported: 1, transactionIds: ["txn-db-1"] });
+
+    const result = await processIncomingMessagesServer("user-1", "America/Toronto");
+
+    expect(result).toMatchObject({
+      processedCount: 3,
+      claimedCount: 3,
+      autoImportedCount: 1,
+      summary: {
+        awaitingReview: 2,
+      },
+    });
+    expect(createBulkTransactionsServer).toHaveBeenCalledTimes(1);
+    expect(createBulkTransactionsServer).toHaveBeenCalledWith(
+      "user-1",
+      "source-1",
+      [expect.objectContaining({ id: "msg-ready", selected: true })],
+      "Visa"
+    );
+    expect(batch.set).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "msg-ready" }),
+      expect.objectContaining({
+        status: "imported",
+        importedTransactionId: "txn-db-1",
+      }),
+      { merge: true }
+    );
+    expect(batch.set).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "msg-warning" }),
+      expect.objectContaining({
+        status: "awaiting_review",
+      }),
+      { merge: true }
+    );
+    expect(batch.set).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "msg-error" }),
+      expect.objectContaining({
+        status: "awaiting_review",
+      }),
+      { merge: true }
     );
   });
 
