@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +48,7 @@ export default function SettingsPage() {
   );
   const [incomingSettingsLoading, setIncomingSettingsLoading] = useState(true);
   const [incomingSourceId, setIncomingSourceId] = useState<string>("none");
+  const [autoImportReady, setAutoImportReady] = useState(false);
   const [savingIncomingSettings, setSavingIncomingSettings] = useState(false);
   const [generatingIncomingToken, setGeneratingIncomingToken] = useState(false);
   const [revokingIncomingToken, setRevokingIncomingToken] = useState(false);
@@ -72,6 +74,7 @@ export default function SettingsPage() {
 
         setIncomingSettings(settings);
         setIncomingSourceId(settings.defaultImportSourceId || "none");
+        setAutoImportReady(settings.autoImportReady);
       })
       .catch((error) => {
         if (cancelled) {
@@ -202,14 +205,16 @@ export default function SettingsPage() {
   const handleSaveIncomingSettings = async () => {
     setSavingIncomingSettings(true);
     try {
-      const settings = await saveIncomingMessageSettingsRequest(
-        incomingSourceId === "none" ? null : incomingSourceId
-      );
+      const settings = await saveIncomingMessageSettingsRequest({
+        defaultImportSourceId: incomingSourceId === "none" ? null : incomingSourceId,
+        autoImportReady,
+      });
       setIncomingSettings(settings);
+      setAutoImportReady(settings.autoImportReady);
       setGeneratedIncomingToken(null);
       toast({
         title: "Incoming settings saved",
-        description: "Default destination updated.",
+        description: "Incoming import preferences updated.",
       });
     } catch (error) {
       toast({
@@ -386,12 +391,31 @@ export default function SettingsPage() {
             </p>
           </div>
 
+          <div className="flex flex-col gap-3 rounded-lg border border-white/10 bg-surface-inset p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <Label htmlFor="auto-import-ready" className="text-sm font-medium">
+                Auto import ready transactions
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Automatically imports only incoming transactions with no review issues after the
+                queue is processed.
+              </p>
+            </div>
+            <Switch
+              id="auto-import-ready"
+              checked={autoImportReady}
+              onCheckedChange={setAutoImportReady}
+              disabled={incomingSettingsLoading || savingIncomingSettings}
+              aria-label="Auto import ready transactions"
+            />
+          </div>
+
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={handleSaveIncomingSettings}
               disabled={incomingSettingsLoading || savingIncomingSettings}
             >
-              {savingIncomingSettings ? "Saving..." : "Save Default Destination"}
+              {savingIncomingSettings ? "Saving..." : "Save Incoming Settings"}
             </Button>
             <Button
               variant="outline"

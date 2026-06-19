@@ -27,7 +27,10 @@ export async function POST(request: NextRequest) {
   try {
     const { userId } = await requireAuthenticatedUser(request);
     const body = incomingMessageSettingsUpdateSchema.parse(await request.json());
-    const settings = await updateIncomingMessageSettingsServer(userId, body.defaultImportSourceId);
+    const settings = await updateIncomingMessageSettingsServer(userId, {
+      defaultImportSourceId: body.defaultImportSourceId,
+      autoImportReady: body.autoImportReady,
+    });
     return NextResponse.json(settings);
   } catch (error) {
     if (error instanceof RequestAuthError) {
