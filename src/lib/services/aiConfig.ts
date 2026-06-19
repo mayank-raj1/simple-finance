@@ -11,7 +11,7 @@ const MAX_DIAGNOSTIC_LENGTH = 1000;
 let googleProvider: ReturnType<typeof createGoogleGenerativeAI> | null = null;
 
 function getGeminiApiKey(): string {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = normalizeOptionalEnv(process.env.GEMINI_API_KEY);
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
