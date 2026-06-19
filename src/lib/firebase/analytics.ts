@@ -58,6 +58,7 @@ export async function trackFirebaseEvent(
     return false;
   }
 
+  try {
     logEvent(analytics, eventName, {
       ...params,
       app_version: APP_VERSION,
