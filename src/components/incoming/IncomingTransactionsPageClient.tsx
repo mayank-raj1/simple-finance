@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Inbox } from "lucide-react";
 import { toast } from "sonner";
@@ -20,8 +20,9 @@ import { IncomingReviewWorkspace } from "./IncomingReviewWorkspace";
 export function IncomingTransactionsPageClient() {
   const router = useRouter();
   const [hasInitialized, setHasInitialized] = useState(false);
+  const lastSharedReviewReloadCountRef = useRef(0);
   const { categories } = useCategories();
-  const { syncSummary } = useIncomingReviewStatus();
+  const { summary: sharedSummary, syncSummary } = useIncomingReviewStatus();
   const {
     items,
     loading,
@@ -46,10 +47,19 @@ export function IncomingTransactionsPageClient() {
     return result;
   }, [processQueue, syncSummary]);
 
+  const loadInitialReview = useCallback(async () => {
+    const result = await loadReviewAndSync();
+    if (result.items.length === 0 && result.summary.queued > 0) {
+      return processQueueAndSync();
+    }
+
+    return result;
+  }, [loadReviewAndSync, processQueueAndSync]);
+
   useEffect(() => {
     let active = true;
 
-    void loadReviewAndSync()
+    void loadInitialReview()
       .catch(async () => {
         await processQueueAndSync().catch(() => {});
       })
@@ -62,7 +72,20 @@ export function IncomingTransactionsPageClient() {
     return () => {
       active = false;
     };
-  }, [loadReviewAndSync, processQueueAndSync]);
+  }, [loadInitialReview, processQueueAndSync]);
+
+  useEffect(() => {
+    if (!hasInitialized || loading || sharedSummary.awaitingReview <= items.length) {
+      return;
+    }
+
+    if (lastSharedReviewReloadCountRef.current === sharedSummary.awaitingReview) {
+      return;
+    }
+
+    lastSharedReviewReloadCountRef.current = sharedSummary.awaitingReview;
+    void loadReviewAndSync().catch(() => {});
+  }, [hasInitialized, items.length, loadReviewAndSync, loading, sharedSummary.awaitingReview]);
 
   useEffect(() => {
     if (!error) {
@@ -135,7 +158,7 @@ export function IncomingTransactionsPageClient() {
   };
 
   const showingInitialSkeleton = !hasInitialized && items.length === 0;
-  const checking = loading || showingInitialSkeleton;
+  const checking = loading || showingInitialSkeleton || (items.length === 0 && sharedSummary.processing > 0);
 
   return (
     <div className="space-y-6">

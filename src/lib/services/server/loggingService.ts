@@ -57,8 +57,16 @@ function serializeError(error: unknown): Record<string, unknown> | undefined {
   return { message: truncate(String(error), MAX_STRING_LENGTH), raw: sanitizeValue(error) };
 }
 
+function omitUndefinedValues(
+  value: Record<string, unknown>
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined)
+  );
+}
+
 export function buildLogEvent(input: LogEventInput): Record<string, unknown> {
-  return {
+  return omitUndefinedValues({
     createdAt: FieldValue.serverTimestamp(),
     severity: input.severity,
     source: input.source,
@@ -69,7 +77,7 @@ export function buildLogEvent(input: LogEventInput): Record<string, unknown> {
     durationMs: input.durationMs,
     metadata: sanitizeValue(input.metadata),
     error: serializeError(input.error),
-  };
+  });
 }
 
 export async function writeLogEvent(input: LogEventInput): Promise<void> {

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "gemini:probe": "node scripts/gemini-probe.mjs",
     "generate:icons": "bash scripts/generate-app-icons.sh",
     "start": "next start",
     "lint": "eslint",
