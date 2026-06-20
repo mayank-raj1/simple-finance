@@ -32,7 +32,7 @@ const selectTriggerVariants = cva(
       variant: {
         default: "",
         dashboard:
-          "dashboard-pill h-10 rounded-full border border-transparent bg-transparent px-4 text-sm font-medium text-white shadow-none hover:border-white/[0.12] hover:bg-white/[0.08] focus-visible:border-white/[0.12] focus-visible:ring-white/[0.08] data-[size=default]:h-10 data-[size=sm]:h-9 [&_svg:not([class*='text-'])]:text-slate-400",
+          "dashboard-pill h-9 rounded-lg border border-transparent bg-transparent px-3.5 text-sm font-medium text-white shadow-none hover:border-white/[0.16] hover:bg-white/[0.09] focus-visible:border-[color:var(--dashboard-accent)]/50 focus-visible:ring-[color:var(--dashboard-accent)]/20 data-[size=default]:h-9 data-[size=sm]:h-8 [&_svg:not([class*='text-'])]:text-slate-400",
       },
     },
     defaultVariants: {
@@ -48,7 +48,7 @@ const selectContentVariants = cva(
       variant: {
         default: "",
         dashboard:
-          "rounded-2xl border-white/[0.08] bg-[#111317] text-white shadow-[0_20px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl",
+          "rounded-xl border-white/[0.12] bg-[#1c1b19]/95 text-white shadow-[0_20px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl",
       },
     },
     defaultVariants: {
@@ -63,7 +63,7 @@ const selectItemVariants = cva(
     variants: {
       variant: {
         default: "",
-        dashboard: "focus:bg-white/[0.06] focus:text-white",
+        dashboard: "rounded-lg focus:bg-white/[0.075] focus:text-white",
       },
     },
     defaultVariants: {

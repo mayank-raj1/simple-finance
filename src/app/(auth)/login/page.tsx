@@ -48,10 +48,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4">
+    <div className="flex min-h-screen items-center justify-center bg-surface p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[color:var(--dashboard-accent)]">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -67,7 +67,7 @@ export default function LoginPage() {
               <path d="M12 18V6" />
             </svg>
           </div>
-          <CardTitle className="text-2xl font-bold">Simple Finance</CardTitle>
+          <CardTitle className="dashboard-display text-4xl font-normal">Simple Finance</CardTitle>
           <CardDescription>
             Track your finances with ease. Sign in to get started.
           </CardDescription>

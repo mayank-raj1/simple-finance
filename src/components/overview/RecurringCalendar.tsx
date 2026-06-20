@@ -117,7 +117,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
             {/* Header */}
             <div className="flex items-center justify-between mb-5">
                 <DashboardSectionHeader eyebrow="Upcoming Bills" />
-                <span className="text-sm font-semibold text-white">
+                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
                     {monthName.toUpperCase()} {yearStr}
                 </span>
             </div>
@@ -144,7 +144,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                                     Day {bill.day}
                                 </p>
                             </div>
-                            <p className="pl-3 text-sm font-semibold text-white tabular-nums">
+                            <p className="dashboard-money pl-3 text-sm font-semibold text-white">
                                 ${bill.amount.toFixed(2)}
                             </p>
                         </DashboardSurface>
@@ -186,10 +186,10 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                 relative flex items-center justify-center rounded-lg text-sm py-2 cursor-default
                 transition-all duration-200 ease-out
                 ${hasBills
-                                    ? "border border-[#bef264]/30 bg-[#bef264]/[0.06] text-white font-semibold"
+                                    ? "border border-[color:var(--dashboard-accent)]/30 bg-[color:var(--dashboard-accent)]/[0.08] text-white font-semibold"
                                     : "border border-white/[0.04] text-[#9ca3af]/60"
                                 }
-                ${isToday ? "ring-1 ring-[#bef264]/50" : ""}
+                ${isToday ? "ring-1 ring-[color:var(--dashboard-accent)]/50" : ""}
               `}
                             onMouseEnter={(e) => {
                                 if (hasBills) {
@@ -208,7 +208,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                         >
                             {calDay.day}
                             {hasBills && (
-                                <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#bef264]" />
+                                <div className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[color:var(--dashboard-accent)]" />
                             )}
                         </div>
                     );
@@ -220,7 +220,7 @@ export function RecurringCalendar({ monthDate }: RecurringCalendarProps) {
                 <span className="text-[10px] uppercase tracking-[0.15em] text-[#9ca3af]">
                     Total Expected
                 </span>
-                <span className="text-xl font-bold text-white tabular-nums">
+                <span className="dashboard-metric-value text-2xl text-white">
                     ${animatedTotalExpected.toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,

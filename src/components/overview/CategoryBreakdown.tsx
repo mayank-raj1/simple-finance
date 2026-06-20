@@ -144,17 +144,17 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
 
   return (
     <DashboardSurface className="min-h-[400px] overflow-hidden" padding="none">
-      <div className="border-b border-white/[0.06] px-6 py-6">
+      <div className="border-b border-white/[0.08] px-5 py-5">
         <DashboardSectionHeader eyebrow="Category Breakdown" />
       </div>
 
       <div key={activeTab} className="animate-in fade-in-0 slide-in-from-bottom-2 px-0 pb-5 pt-2 duration-200">
-        <div className="relative grid grid-cols-2 border-b border-white/[0.06]">
+        <div className="relative grid grid-cols-2 border-b border-white/[0.08]">
           {(["expenses", "budget"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-6 py-3.5 text-center text-[14px] font-medium tracking-[0.01em] transition-colors duration-200 ease-out ${
+              className={`px-5 py-3 text-center text-[13px] font-medium tracking-[0.01em] transition-colors duration-200 ease-out ${
                 activeTab === tab ? "text-white" : "text-white/72 hover:text-white"
               }`}
             >
@@ -162,7 +162,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
             </button>
           ))}
           <div
-            className="pointer-events-none absolute bottom-0 h-[3px] bg-white transition-all duration-200 ease-out"
+            className="pointer-events-none absolute bottom-0 h-[2px] bg-[color:var(--dashboard-accent)] transition-all duration-200 ease-out"
             style={{
               left: activeTab === "expenses" ? 0 : "50%",
               width: "50%",
@@ -170,7 +170,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
           />
         </div>
 
-        <div className="flex flex-col items-center px-6 pt-8">
+        <div className="flex flex-col items-center px-5 pt-7">
           <div className="relative flex items-center justify-center">
             <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
               <circle
@@ -192,7 +192,7 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
               ))}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <p className="text-[32px] font-light leading-none tracking-[-0.04em] text-white">
+              <p className="dashboard-metric-value text-[38px] leading-none text-white">
                 {formatCurrency(totalValue)}
               </p>
               <p className="mt-1.5 text-[12px] text-white/78">{summaryLabel}</p>
@@ -200,37 +200,48 @@ export function CategoryBreakdown({ monthDate }: CategoryBreakdownProps) {
           </div>
         </div>
 
-        <div className="mt-5 px-6">
-            <div className="overflow-hidden rounded-[24px] border border-white/[0.06] bg-black/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+        <div className="mt-5 px-5">
+            <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-black/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
               {displaySegments.length > 0 ? (
                 displaySegments.map((segment, index) => (
                   <div
                     key={`${segment.name}-${index}`}
-                    className={`dashboard-row-reveal flex items-center gap-3 px-4 py-3 transition-colors duration-200 hover:bg-white/[0.03] ${
+                    className={`dashboard-row-reveal flex flex-col gap-2 px-3.5 py-2.5 transition-colors duration-200 hover:bg-[color:var(--dashboard-row-hover)] ${
                     index === 0 ? "" : "border-t border-white/[0.06]"
                   }`}
                     style={{
                     animationDelay: `${index * 35}ms`,
                   }}
                 >
-                  <div
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: segment.color }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-4">
-                      <p className="min-w-0 truncate text-[14px] tracking-[-0.02em] text-white">
-                        <span className="font-medium">{segment.name}</span>
-                        <span className="text-white/68">
-                          {" "}
-                          · {segment.percent.toFixed(segment.percent >= 10 ? 0 : 1)}% of{" "}
-                          {activeTab === "expenses" ? "expenses" : "budget"}
-                        </span>
-                      </p>
-                      <div className="shrink-0 text-right text-[15px] font-medium tracking-[-0.02em] text-white">
-                        {formatCurrency(segment.value)}
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: segment.color }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-4">
+                        <p className="min-w-0 truncate text-[14px] tracking-[-0.02em] text-white">
+                          <span className="font-medium">{segment.name}</span>
+                          <span className="text-white/68">
+                            {" "}
+                            · {segment.percent.toFixed(segment.percent >= 10 ? 0 : 1)}% of{" "}
+                            {activeTab === "expenses" ? "expenses" : "budget"}
+                          </span>
+                        </p>
+                        <div className="dashboard-money shrink-0 text-right text-[15px] font-medium text-white">
+                          {formatCurrency(segment.value)}
+                        </div>
                       </div>
                     </div>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{
+                        width: `${Math.max(segment.percent, 2)}%`,
+                        backgroundColor: segment.color,
+                      }}
+                    />
                   </div>
                 </div>
               ))

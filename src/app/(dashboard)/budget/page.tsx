@@ -28,7 +28,7 @@ function GroupSection({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-2.5">
         {items.map((item) => (
           <BudgetCategoryRow key={item.category.id} item={item} />
         ))}
@@ -51,18 +51,18 @@ function UnbudgetedSpendingCard({
       <CardHeader>
         <CardTitle>Unbudgeted Spending</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-2.5">
         {budget.unbudgeted.map((item) => (
           <div
             key={item.category.id}
-            className="flex items-center justify-between gap-4 rounded-md border p-3"
+            className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5"
           >
             <div className="min-w-0 flex items-center gap-2">
               <span
-                className="h-3 w-3 shrink-0 rounded-full"
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: item.category.color }}
               />
-              <span className="truncate">{item.category.name}</span>
+              <span className="truncate text-sm text-white">{item.category.name}</span>
             </div>
             <MoneyDisplay amount={item.spent} className="shrink-0 font-medium text-danger" />
           </div>
@@ -104,14 +104,14 @@ export default function BudgetPage() {
         }
       />
 
-      <div className="space-y-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-6 xl:space-y-0">
-        <div className="space-y-6 min-w-0">
+      <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-5 xl:space-y-0">
+        <div className="min-w-0 space-y-5">
           <GroupSection title="Fixed" items={budget.categories.fixed} />
           <GroupSection title="Variable" items={budget.categories.variable} />
           <GroupSection title="Financial" items={budget.categories.financial} />
         </div>
 
-        <div className="space-y-6 xl:sticky xl:top-6">
+        <div className="space-y-5 xl:sticky xl:top-5">
           <BudgetSummary budget={budget} />
           <UnbudgetedSpendingCard budget={budget} />
         </div>

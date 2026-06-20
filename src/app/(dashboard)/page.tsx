@@ -7,6 +7,7 @@ import { IncomingReviewBanner } from "@/components/overview/IncomingReviewBanner
 import { MerchantAnalytics } from "@/components/overview/MerchantAnalytics";
 import { RecurringCalendar } from "@/components/overview/RecurringCalendar";
 import { useIncomingReviewStatus } from "@/contexts/IncomingReviewStatusContext";
+import { DashboardPageHeader } from "@/components/design-system";
 import {
   Select,
   SelectContent,
@@ -44,9 +45,11 @@ export default function OverviewPage() {
       {hasPendingItems && <IncomingReviewBanner summary={summary} />}
 
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 flex-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
-          Overview
-        </h1>
+        <DashboardPageHeader
+          className="min-w-0 flex-1"
+          title="Overview"
+          description="Spending pace, category mix, merchants, and upcoming bills"
+        />
         <div className="w-[168px] shrink-0 sm:w-auto">
           <Select
             value={format(selectedMonth, "yyyy-MM")}

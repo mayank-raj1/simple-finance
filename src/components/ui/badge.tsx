@@ -18,13 +18,13 @@ const badgeVariants = cva(
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         "dashboard-neutral":
-          "border-white/10 bg-white/[0.06] text-[color:var(--dashboard-text-muted)]",
+          "border-white/10 bg-white/[0.055] text-[color:var(--dashboard-text-muted)]",
         "dashboard-positive":
-          "border-emerald-400/20 bg-emerald-500/10 text-emerald-100",
+          "border-[color:var(--dashboard-positive)]/30 bg-[color:var(--dashboard-positive)]/15 text-[#d8f0c3]",
         "dashboard-warning":
-          "border-amber-400/20 bg-amber-500/10 text-amber-100",
+          "border-[color:var(--dashboard-warning)]/30 bg-[color:var(--dashboard-warning)]/15 text-[#ffe0a3]",
         "dashboard-critical":
-          "border-red-400/20 bg-red-500/10 text-red-100",
+          "border-[color:var(--dashboard-negative)]/30 bg-[color:var(--dashboard-negative)]/15 text-[#ffd1ca]",
       },
     },
     defaultVariants: {

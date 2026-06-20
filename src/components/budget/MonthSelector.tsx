@@ -22,7 +22,9 @@ export function MonthSelector({ value, onChange }: MonthSelectorProps) {
       <Button variant="outline" size="icon" onClick={() => moveBy(-1)}>
         <ChevronLeft className="h-4 w-4" />
       </Button>
-      <div className="min-w-[160px] text-center font-medium">{format(value, "MMMM yyyy")}</div>
+      <div className="min-w-[150px] rounded-lg border border-white/10 bg-white/[0.035] px-3 py-2 text-center text-sm font-medium">
+        {format(value, "MMMM yyyy")}
+      </div>
       <Button
         variant="outline"
         size="icon"

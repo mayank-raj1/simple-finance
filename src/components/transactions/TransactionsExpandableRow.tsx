@@ -46,15 +46,15 @@ export function TransactionsExpandableRow({
         aria-expanded={expanded}
         onClick={onToggle}
         className={cn(
-          "dashboard-row-reveal cursor-pointer transition-colors hover:bg-white/[0.025]",
-          index % 2 === 0 ? "bg-white/[0.008]" : "bg-transparent",
-          expanded && "bg-white/[0.03]"
+          "dashboard-row-reveal cursor-pointer transition-colors hover:bg-[color:var(--dashboard-row-hover)]",
+          index % 2 === 0 ? "bg-[color:var(--dashboard-row-alt)]" : "bg-transparent",
+          expanded && "bg-white/[0.045]"
         )}
         // Delay each row slightly so the live data keeps the playground's staged reveal.
         style={{ animationDelay: `${animationDelayMs}ms` }}
       >
-        <td className="py-3 pr-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06]">
+        <td className="py-2.5 pr-3">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.025]">
             {isIncome ? (
               <ArrowDownRight className="h-3.5 w-3.5 text-emerald-400" />
             ) : (
@@ -62,10 +62,10 @@ export function TransactionsExpandableRow({
             )}
           </div>
         </td>
-        <td className="py-3 pr-4 font-medium text-white">
+        <td className="py-2.5 pr-4 font-medium text-white">
           {getTransactionDisplayName(transaction)}
         </td>
-        <td className="py-3 pr-4">
+        <td className="py-2.5 pr-4">
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
             <span
               className="h-2 w-2 shrink-0 rounded-full"
@@ -76,20 +76,20 @@ export function TransactionsExpandableRow({
             {transaction.categoryName || "Uncategorized"}
           </span>
         </td>
-        <td className="hidden py-3 pr-4 text-xs text-slate-500 sm:table-cell">
+        <td className="hidden py-2.5 pr-4 text-xs text-slate-500 sm:table-cell">
           {formatTransactionTableDate(transaction.date)}
         </td>
         <td
           className={cn(
-            "py-3 text-right font-semibold tabular-nums",
-            isIncome ? "text-emerald-400" : "text-red-400"
+            "dashboard-money py-2.5 text-right font-semibold",
+            isIncome ? "text-[color:var(--dashboard-positive)]" : "text-[color:var(--dashboard-negative)]"
           )}
         >
           {formatMoney(transaction.amount, transaction.currency, {
             showSign: true,
           })}
         </td>
-        <td className="py-3">
+        <td className="py-2.5">
           <ChevronRight
             className={cn(
               "h-3.5 w-3.5 text-slate-500 transition-transform duration-200",

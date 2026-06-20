@@ -26,9 +26,9 @@ export function DashboardPageHeader({
       <div className="min-w-0 space-y-3">
         {leading}
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-white">{title}</h1>
+          <h1 className="dashboard-display text-3xl leading-none text-white sm:text-4xl">{title}</h1>
           {description && (
-            <p className="mt-1 text-sm dashboard-text-muted sm:text-base">{description}</p>
+            <p className="mt-1.5 text-xs dashboard-text-muted sm:text-sm">{description}</p>
           )}
         </div>
       </div>
