@@ -36,6 +36,7 @@ function buildInitialForType(type: CategoryType): Partial<CategoryFormData> {
   return {
     type,
     classification: type === "income" ? "income" : "expense",
+    budgetRole: type === "income" ? "income" : "want",
     budgetAmount: 0,
     isActive: true,
   };
@@ -148,6 +149,7 @@ export function TransactionCategoryManagerSheet({
         icon: editing.icon,
         type: editing.type,
         classification: editing.classification,
+        budgetRole: editing.budgetRole,
         budgetAmount: editing.budgetAmount / 100,
         isActive: editing.isActive,
       }

@@ -13,7 +13,7 @@ import {
   serverTimestamp,
   Timestamp,
   writeBatch,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import { Transaction, TransactionFormData, TransactionFilters } from "../types/transaction";
 import { ParsedTransaction } from "../types/import";

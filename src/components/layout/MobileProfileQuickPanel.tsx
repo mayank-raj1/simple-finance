@@ -5,6 +5,7 @@ import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/contexts/AuthContext";
+import { isDemoMode } from "@/lib/demo/config";
 import { DATE_FORMATS, SUPPORTED_CURRENCIES } from "@/lib/types/user";
 
 function getCurrencyLabel(currencyCode: string | undefined): string {
@@ -70,7 +71,7 @@ export function MobileProfileQuickPanel() {
         onClick={() => void logOut()}
       >
         <LogOut className="mr-2 h-4 w-4" />
-        Log out
+        {isDemoMode ? "Exit demo" : "Log out"}
       </Button>
     </div>
   );

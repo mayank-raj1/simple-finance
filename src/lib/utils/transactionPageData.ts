@@ -1,4 +1,5 @@
 import { format, isToday, isYesterday } from "date-fns";
+import type { BudgetPlan } from "@/lib/types/budget";
 import type { Category } from "@/lib/types/category";
 import type { Transaction } from "@/lib/types/transaction";
 
@@ -127,13 +128,25 @@ export function filterTransactions(
   });
 }
 
-export function calculateExpenseBudgetLimit(categories: Category[]): number {
+export function calculateExpenseBudgetLimit(
+  categories: Category[],
+  budgetPlan?: Pick<BudgetPlan, "categoryTargets"> | null
+): number {
+  const planTargets = budgetPlan
+    ? new Map(
+        budgetPlan.categoryTargets.map((target) => [
+          target.categoryId,
+          target.recommendedAmount,
+        ])
+      )
+    : undefined;
+
   return categories.reduce((sum, category) => {
     if (!category.isActive || category.classification !== "expense") {
       return sum;
     }
 
-    return sum + Math.max(0, category.budgetAmount || 0);
+    return sum + Math.max(0, planTargets?.get(category.id) ?? category.budgetAmount ?? 0);
   }, 0);
 }
 

@@ -10,6 +10,8 @@ import { DashboardFloatingNav } from '@/components/layout/DashboardFloatingNav';
 import { DashboardOverflowMenu } from '@/components/layout/DashboardOverflowMenu';
 import { IntegratedChatSidebar } from '@/components/layout/IntegratedChatSidebar';
 import { Button } from '@/components/ui/button';
+import { DemoBar } from '@/components/demo/DemoBar';
+import { isDemoMode } from '@/lib/demo/config';
 
 export default function DashboardLayout({
   children,
@@ -77,6 +79,7 @@ export default function DashboardLayout({
                 shellPolicy.contentWidth === 'workspace' ? 'max-w-none' : 'max-w-[1400px]'
               }`}
             >
+              {isDemoMode ? <DemoBar /> : null}
               {children}
             </div>
           </main>

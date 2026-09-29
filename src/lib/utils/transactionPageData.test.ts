@@ -159,6 +159,52 @@ describe("transactionPageData", () => {
     expect(calculateExpenseBudgetLimit(categories)).toBe(150000);
   });
 
+  it("prefers saved budget plan targets for the expense budget limit", () => {
+    const categories = [
+      buildCategory({ id: "cat-1", budgetAmount: 120000 }),
+      buildCategory({ id: "cat-2", budgetAmount: 30000 }),
+    ];
+
+    expect(
+      calculateExpenseBudgetLimit(categories, {
+        categoryTargets: [
+          {
+            categoryId: "cat-1",
+            categoryName: "Housing",
+            categoryColor: "#123456",
+            categoryType: "fixed",
+            budgetRole: "need",
+            existingDefaultAmount: 120000,
+            baselineAverage: 110000,
+            adjustedAverage: 110000,
+            currentMonthActual: 0,
+            recommendedAmount: 100000,
+            monthlyChange: -10000,
+            outlierAdjusted: false,
+            confidence: "high",
+            rationale: "Saved plan target",
+          },
+          {
+            categoryId: "cat-2",
+            categoryName: "Food",
+            categoryColor: "#654321",
+            categoryType: "variable",
+            budgetRole: "want",
+            existingDefaultAmount: 30000,
+            baselineAverage: 50000,
+            adjustedAverage: 50000,
+            currentMonthActual: 0,
+            recommendedAmount: 45000,
+            monthlyChange: -5000,
+            outlierAdjusted: false,
+            confidence: "high",
+            rationale: "Saved plan target",
+          },
+        ],
+      })
+    ).toBe(145000);
+  });
+
   it("aggregates expense category spending for the stacked bar", () => {
     const transactions = [
       buildTransaction({

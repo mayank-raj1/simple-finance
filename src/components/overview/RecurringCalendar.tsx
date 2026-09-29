@@ -5,7 +5,7 @@ import { useRecurringTransactions } from "@/lib/hooks/useRecurringTransactions";
 import { useAnimatedValue } from "@/lib/hooks/useAnimatedValue";
 import { RecurringTransaction } from "@/lib/types/recurring";
 import { centsToDollars } from "@/lib/utils/money";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/firebase/firestore";
 import {
     DashboardSectionHeader,
     DashboardSurface,

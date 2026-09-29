@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePushNotifications } from "@/components/notifications/PushNotificationProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,10 +33,65 @@ import { exportAllData, downloadAsJSON, exportTransactionsAsCSV, downloadAsCSV }
 import { getTransactions } from "@/lib/services/transactionService";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { deleteCurrentAccount } from "@/lib/firebase/auth";
-import { AlertTriangle, Download, FileJson, FileSpreadsheet, KeyRound, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Bell,
+  BellOff,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  KeyRound,
+  Trash2,
+} from "lucide-react";
+import type { NotificationPermissionState } from "@/lib/types/notifications";
+import Link from "next/link";
+import { DEMO_DISABLED_MESSAGE, isDemoMode } from "@/lib/demo/config";
+
+function getNotificationStatusCopy(state: NotificationPermissionState): {
+  label: string;
+  description: string;
+} {
+  switch (state) {
+    case "unsupported":
+      return {
+        label: "Unsupported",
+        description: "This browser does not support web push notifications.",
+      };
+    case "denied":
+      return {
+        label: "Blocked",
+        description: "Notifications are blocked in your browser or OS settings.",
+      };
+    case "subscribed":
+      return {
+        label: "Enabled",
+        description: "This device is active for push notifications.",
+      };
+    case "unsubscribed":
+      return {
+        label: "Allowed, not subscribed",
+        description: "Permission is granted, but this device is not currently subscribed.",
+      };
+    case "granted":
+      return {
+        label: "Allowed",
+        description: "Notification permission is granted for this browser.",
+      };
+    case "default":
+      return {
+        label: "Not enabled",
+        description: "Use the button below when you are ready to allow notifications.",
+      };
+    default: {
+      const exhaustive: never = state;
+      return exhaustive;
+    }
+  }
+}
 
 export default function SettingsPage() {
   const { user, userProfile, logOut } = useAuth();
+  const pushNotifications = usePushNotifications();
   const router = useRouter();
   const { sources } = useImportSources();
   const [exportingJSON, setExportingJSON] = useState(false);
@@ -57,6 +113,13 @@ export default function SettingsPage() {
 
   const deletePhrase = "DELETE";
   const canDeleteAccount = deleteConfirmation.trim() === deletePhrase;
+  const notificationStatus = isDemoMode
+    ? {
+        label: "Off in the demo",
+        description:
+          "Push reminders need a real account. In the live app you get budget, import and approval alerts.",
+      }
+    : getNotificationStatusCopy(pushNotifications.state);
 
   useEffect(() => {
     if (!user) {
@@ -286,6 +349,40 @@ export default function SettingsPage() {
     }
   };
 
+  const handleEnableNotifications = async () => {
+    try {
+      await pushNotifications.enable();
+      toast({
+        title: "Notifications enabled",
+        description: "This device is now subscribed for push notifications.",
+      });
+    } catch (error) {
+      toast({
+        title: "Notifications failed",
+        description:
+          error instanceof Error ? error.message : "Failed to enable push notifications.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDisableNotifications = async () => {
+    try {
+      await pushNotifications.disable();
+      toast({
+        title: "Notifications disabled",
+        description: "This device will no longer receive push notifications from the app.",
+      });
+    } catch (error) {
+      toast({
+        title: "Disable failed",
+        description:
+          error instanceof Error ? error.message : "Failed to disable push notifications.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-2xl">
       {/* Page Header */}
@@ -359,6 +456,64 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>
+            Enable reminders for budgets, imports, approvals, and important account updates.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col gap-4 rounded-lg border border-white/10 bg-surface-inset p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
+                {pushNotifications.state === "subscribed" ? (
+                  <Bell className="h-4 w-4 text-emerald-300" />
+                ) : (
+                  <BellOff className="h-4 w-4 text-muted-foreground" />
+                )}
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-primary">{notificationStatus.label}</p>
+                <p className="text-sm text-muted-foreground">{notificationStatus.description}</p>
+                {pushNotifications.error ? (
+                  <p className="text-xs text-danger">{pushNotifications.error}</p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+              {pushNotifications.state === "subscribed" ? (
+                <Button
+                  variant="outline"
+                  onClick={handleDisableNotifications}
+                  disabled={pushNotifications.isLoading}
+                  className="w-full sm:w-auto"
+                >
+                  {pushNotifications.isLoading ? "Disabling..." : "Disable"}
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleEnableNotifications}
+                  disabled={
+                    pushNotifications.isLoading ||
+                    pushNotifications.state === "unsupported" ||
+                    pushNotifications.state === "denied"
+                  }
+                  className="w-full sm:w-auto"
+                >
+                  {pushNotifications.isLoading ? "Checking..." : "Enable Notifications"}
+                </Button>
+              )}
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Push messages can appear on lock screens, so the app sends short generic copy and opens
+            the relevant screen when tapped.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card data-tour="settings-incoming">
+        <CardHeader>
           <CardTitle>Incoming Message Import</CardTitle>
           <CardDescription>
             Configure the default destination card/account and generate a token for posting
@@ -420,7 +575,8 @@ export default function SettingsPage() {
             <Button
               variant="outline"
               onClick={handleGenerateIncomingToken}
-              disabled={incomingSourceId === "none" || generatingIncomingToken}
+              disabled={isDemoMode || incomingSourceId === "none" || generatingIncomingToken}
+              title={isDemoMode ? DEMO_DISABLED_MESSAGE : undefined}
             >
               <KeyRound className="mr-2 h-4 w-4" />
               {incomingSettings?.hasActiveToken ? "Rotate Token" : "Generate Token"}
@@ -428,11 +584,22 @@ export default function SettingsPage() {
             <Button
               variant="outline"
               onClick={handleRevokeIncomingToken}
-              disabled={!incomingSettings?.hasActiveToken || revokingIncomingToken}
+              disabled={isDemoMode || !incomingSettings?.hasActiveToken || revokingIncomingToken}
+              title={isDemoMode ? DEMO_DISABLED_MESSAGE : undefined}
             >
               Revoke Token
             </Button>
           </div>
+
+          {isDemoMode && (
+            <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-100">
+              Posting tokens are disabled in the demo. Sample bank alerts are already waiting in{" "}
+              <Link className="underline underline-offset-2" href="/transactions/incoming">
+                Incoming review
+              </Link>
+              .
+            </div>
+          )}
 
           <div className="rounded-lg border border-white/10 bg-surface-inset p-4 text-sm">
             <p className="font-medium text-primary">Endpoint</p>
@@ -491,7 +658,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* Export Data */}
-      <Card>
+      <Card data-tour="settings-export">
         <CardHeader>
           <CardTitle>Export Your Data</CardTitle>
           <CardDescription>
@@ -573,13 +740,15 @@ export default function SettingsPage() {
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-medium">Sign Out</p>
+              <p className="font-medium">{isDemoMode ? "Exit Demo" : "Sign Out"}</p>
               <p className="text-sm text-muted-foreground">
-                Sign out of your account on this device
+                {isDemoMode
+                  ? "Leave the demo and discard everything you changed"
+                  : "Sign out of your account on this device"}
               </p>
             </div>
             <Button variant="outline" onClick={() => logOut()} className="w-full sm:w-auto">
-              Sign Out
+              {isDemoMode ? "Exit Demo" : "Sign Out"}
             </Button>
           </div>
 
@@ -589,11 +758,15 @@ export default function SettingsPage() {
             <div>
               <p className="font-medium text-danger">Delete Account</p>
               <p className="text-sm text-muted-foreground">
-                Permanently delete your account and all data
+                {isDemoMode
+                  ? "Disabled in the demo. Use Reset demo in the demo bar to start fresh."
+                  : "Permanently delete your account and all data"}
               </p>
             </div>
             <Button
               variant="destructive"
+              disabled={isDemoMode}
+              title={isDemoMode ? DEMO_DISABLED_MESSAGE : undefined}
               onClick={() => {
                 setDeleteConfirmation("");
                 setDeleteDialogOpen(true);

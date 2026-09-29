@@ -42,15 +42,19 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-6">
-      {hasPendingItems && <IncomingReviewBanner summary={summary} />}
+      {hasPendingItems && (
+        <div data-tour="incoming-banner">
+          <IncomingReviewBanner summary={summary} />
+        </div>
+      )}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3" data-tour="overview-header">
         <DashboardPageHeader
           className="min-w-0 flex-1"
           title="Overview"
           description="Spending pace, category mix, merchants, and upcoming bills"
         />
-        <div className="w-[168px] shrink-0 sm:w-auto">
+        <div className="w-[168px] shrink-0 sm:w-auto" data-tour="month-picker">
           <Select
             value={format(selectedMonth, "yyyy-MM")}
             onValueChange={(value) => {
@@ -82,19 +86,19 @@ export default function OverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto] lg:items-stretch">
-        <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1" data-tour="pacing-graph">
           <PacingGraph key={format(selectedMonth, "yyyy-MM")} monthDate={selectedMonth} />
         </div>
 
-        <div className="order-2 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start">
+        <div className="order-2 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start" data-tour="category-breakdown">
           <CategoryBreakdown monthDate={selectedMonth} />
         </div>
 
         <div className="order-3 grid grid-cols-1 gap-6 min-w-0 lg:col-start-1 lg:row-start-2 lg:grid-cols-2">
-          <div className="min-w-0">
+          <div className="min-w-0" data-tour="merchant-analytics">
             <MerchantAnalytics monthDate={selectedMonth} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0" data-tour="recurring-calendar">
             <RecurringCalendar monthDate={selectedMonth} />
           </div>
         </div>

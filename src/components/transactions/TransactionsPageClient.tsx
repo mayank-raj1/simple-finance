@@ -119,11 +119,13 @@ export function TransactionsPageClient() {
       <div className="space-y-4">
         <DashboardPageHeader title="Activity" />
 
-        <TransactionsUnderlineTabs
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          tabs={tabs}
-        />
+        <div data-tour="activity-tabs">
+          <TransactionsUnderlineTabs
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            tabs={tabs}
+          />
+        </div>
       </div>
 
       <div

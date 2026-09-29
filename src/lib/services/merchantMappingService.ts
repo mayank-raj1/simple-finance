@@ -11,7 +11,7 @@ import {
   where,
   writeBatch,
   deleteDoc,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import {
   MerchantMapping,

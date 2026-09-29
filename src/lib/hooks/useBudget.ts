@@ -9,6 +9,7 @@ import { getMonthlyIncome } from "@/lib/services/incomeService";
 import { updateCategory } from "@/lib/services/categoryService";
 import { BudgetCalculationResult } from "@/lib/types/budget";
 import { calculateBudgetForMonth } from "@/lib/services/budgetCalculationService";
+import { getBudgetPlan } from "@/lib/services/budgetPlanService";
 
 interface UseBudgetResult {
   budget: BudgetCalculationResult | null;
@@ -20,7 +21,14 @@ interface UseBudgetResult {
   saveBudgetAmounts: (updates: Record<string, number>) => Promise<void>;
 }
 
-export function useBudget(initialMonth: Date = new Date()): UseBudgetResult {
+interface UseBudgetOptions {
+  useSavedPlanTargets?: boolean;
+}
+
+export function useBudget(
+  initialMonth: Date = new Date(),
+  options: UseBudgetOptions = {}
+): UseBudgetResult {
   const { user } = useAuth();
   const { categories, refetch: refetchCategories } = useCategories();
   const [budget, setBudget] = useState<BudgetCalculationResult | null>(null);
@@ -36,6 +44,7 @@ export function useBudget(initialMonth: Date = new Date()): UseBudgetResult {
   }, [initialMonth, month]);
 
   const monthKey = useMemo(() => format(month, "yyyy-MM"), [month]);
+  const useSavedPlanTargets = options.useSavedPlanTargets ?? true;
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -45,16 +54,18 @@ export function useBudget(initialMonth: Date = new Date()): UseBudgetResult {
       const startDate = new Date(month.getFullYear(), month.getMonth(), 1);
       const endDate = new Date(month.getFullYear(), month.getMonth() + 1, 0, 23, 59, 59);
 
-      const [transactions, income] = await Promise.all([
+      const [transactions, income, budgetPlan] = await Promise.all([
         getTransactions(user.uid, { startDate, endDate }, 10000),
         getMonthlyIncome(user.uid, monthKey),
+        useSavedPlanTargets ? getBudgetPlan(user.uid, monthKey) : Promise.resolve(null),
       ]);
 
       const calculation = calculateBudgetForMonth(
         month,
         categories,
         transactions,
-        income?.amount || 0
+        income?.amount || 0,
+        budgetPlan
       );
       setBudget(calculation);
       setError(null);
@@ -63,7 +74,7 @@ export function useBudget(initialMonth: Date = new Date()): UseBudgetResult {
     } finally {
       setLoading(false);
     }
-  }, [categories, month, monthKey, user]);
+  }, [categories, month, monthKey, useSavedPlanTargets, user]);
 
   useEffect(() => {
     refresh();

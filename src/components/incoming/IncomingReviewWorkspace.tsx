@@ -133,8 +133,10 @@ export function IncomingReviewWorkspace({
 
   return (
     <>
-      <div className="space-y-5">
-        <IncomingReviewSummary counts={presentation.counts} />
+      <div className="space-y-5" data-tour="incoming-workspace">
+        <div data-tour="incoming-summary">
+          <IncomingReviewSummary counts={presentation.counts} />
+        </div>
 
         <IncomingReviewToolbar
           counts={presentation.counts}
@@ -144,7 +146,7 @@ export function IncomingReviewWorkspace({
           statusFilter={statusFilter}
         />
 
-        <div className="pt-4">
+        <div className="pt-4" data-tour="incoming-list">
           {presentation.filteredCount === 0 ? (
             <DashboardEmptyState
               className="py-2"

@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CategoryFormData, CategoryType } from "@/lib/types/category";
+import { BudgetRole, CategoryFormData, CategoryType } from "@/lib/types/category";
 import { IconPicker } from "./IconPicker";
 import { ColorPicker } from "./ColorPicker";
 
@@ -31,12 +31,21 @@ const TYPE_OPTIONS: Array<{ value: CategoryType; label: string }> = [
   { value: "other", label: "Other" },
 ];
 
+const ROLE_OPTIONS: Array<{ value: BudgetRole; label: string; description: string }> = [
+  { value: "need", label: "Need", description: "Essential spending" },
+  { value: "want", label: "Want", description: "Flexible spending" },
+  { value: "saving", label: "Saving", description: "Transfers or investing" },
+  { value: "income", label: "Income", description: "Money coming in" },
+  { value: "ignore", label: "Ignore", description: "Exclude from budget coaching" },
+];
+
 const INITIAL_FORM: CategoryFormData = {
   name: "",
   color: "#3B82F6",
   icon: "tag",
   classification: "expense",
   type: "variable",
+  budgetRole: "want",
   budgetAmount: 0,
   isActive: true,
 };
@@ -77,6 +86,7 @@ export function CategoryForm({
       ...prev,
       type,
       classification: type === "income" ? "income" : "expense",
+      budgetRole: type === "income" ? "income" : prev.budgetRole === "income" ? "want" : prev.budgetRole,
     }));
   };
 
@@ -159,6 +169,30 @@ export function CategoryForm({
                 {TYPE_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Budget Role</Label>
+            <Select
+              value={formData.budgetRole || "want"}
+              onValueChange={(value) =>
+                setFormData((prev) => ({ ...prev, budgetRole: value as BudgetRole }))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    <span className="flex flex-col">
+                      <span>{option.label}</span>
+                      <span className="text-xs text-muted-foreground">{option.description}</span>
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>

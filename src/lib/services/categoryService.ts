@@ -11,7 +11,7 @@ import {
   limit,
   serverTimestamp,
   writeBatch,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import {
   Category,
@@ -19,6 +19,7 @@ import {
   CategoryReorderItem,
   DEFAULT_CATEGORIES,
 } from "../types/category";
+import { inferBudgetRole } from "../utils/budgetRole";
 
 function getCategoriesRef(userId: string) {
   return collection(getDb(), "users", userId, "categories");
@@ -32,7 +33,7 @@ function slugifyCategoryKey(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-function getDefaultCategoryDocId(category: (typeof DEFAULT_CATEGORIES)[number]): string {
+export function getDefaultCategoryDocId(category: (typeof DEFAULT_CATEGORIES)[number]): string {
   const slug = slugifyCategoryKey(category.name);
   return `default-${category.classification}-${category.type}-${slug}`;
 }
@@ -45,6 +46,7 @@ async function seedDefaultCategoriesWithDeterministicIds(userId: string): Promis
     const docRef = doc(categoriesRef, getDefaultCategoryDocId(category));
     batch.set(docRef, {
       ...category,
+      budgetRole: category.budgetRole ?? inferBudgetRole(category),
       order: index,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -125,6 +127,13 @@ export async function createCategory(
     icon: data.icon,
     classification: data.classification,
     type: data.type,
+    budgetRole:
+      data.budgetRole ??
+      inferBudgetRole({
+        classification: data.classification,
+        name: normalizedName,
+        type: data.type,
+      }),
     parentId: data.parentId || null,
     budgetAmount,
     isActive: data.isActive ?? true,
@@ -165,6 +174,7 @@ export async function updateCategory(
   if (data.color !== undefined) updateData.color = data.color;
   if (data.icon !== undefined) updateData.icon = data.icon;
   if (data.classification !== undefined) updateData.classification = data.classification;
+  if (data.budgetRole !== undefined) updateData.budgetRole = data.budgetRole;
   if (data.parentId !== undefined) updateData.parentId = data.parentId || null;
   if (data.isActive !== undefined) updateData.isActive = data.isActive;
   if (data.budgetAmount !== undefined) {

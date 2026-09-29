@@ -62,6 +62,7 @@ export function DashboardFloatingNav({
     <>
       {showOnMobile ? (
         <nav
+          data-tour="primary-nav"
           aria-label="Dashboard navigation"
           className={cn(
             'fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-[70] flex justify-center px-3 lg:bottom-6',
@@ -90,6 +91,7 @@ export function DashboardFloatingNav({
       ) : null}
       {showOnDesktop ? (
         <nav
+          data-tour="primary-nav"
           aria-label="Dashboard navigation"
           className={cn(
             'fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-[70] flex justify-center px-3 lg:bottom-6',

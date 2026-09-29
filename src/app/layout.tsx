@@ -18,6 +18,19 @@ export const metadata: Metadata = {
   applicationName: "Simple Finance",
   title: "Simple Finance",
   description: "Personal finance management made simple",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Simple Finance",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/apple-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
