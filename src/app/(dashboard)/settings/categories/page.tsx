@@ -119,12 +119,14 @@ export default function CategorySettingsPage() {
         icon: editing.icon,
         type: editing.type,
         classification: editing.classification,
+        budgetRole: editing.budgetRole,
         budgetAmount: editing.budgetAmount / 100,
         isActive: editing.isActive,
       }
     : {
         type: selectedType,
         classification: selectedType === "income" ? "income" : "expense",
+        budgetRole: selectedType === "income" ? "income" : "want",
         budgetAmount: 0,
       };
 

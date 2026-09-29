@@ -13,7 +13,7 @@ export function DashboardTable({
 }: DashboardTableProps) {
   return (
     <div className={cn("overflow-x-auto", containerClassName)}>
-      <table className={cn("w-full text-left text-sm", className)} {...props}>
+      <table className={cn("w-full text-left text-xs sm:text-sm", className)} {...props}>
         {children}
       </table>
     </div>
@@ -41,7 +41,7 @@ export function DashboardTableSectionRow({
     <tr>
       <td
         colSpan={colSpan}
-        className={cn("dashboard-table-section px-4 py-2.5 sm:px-5", className)}
+        className={cn("dashboard-table-section px-3 py-2 sm:px-4", className)}
         {...props}
       >
         {children}

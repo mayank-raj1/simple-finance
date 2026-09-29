@@ -10,7 +10,7 @@ import {
   orderBy,
   serverTimestamp,
   writeBatch,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import { Chat, Message } from "../types/chat";
 

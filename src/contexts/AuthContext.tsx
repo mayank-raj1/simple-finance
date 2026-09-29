@@ -8,10 +8,23 @@ import {
   ReactNode,
 } from "react";
 import { User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { onAuthChange, signInWithGoogle, signOut } from "@/lib/firebase/auth";
+import { doc, getDoc, onSnapshot } from "@/lib/firebase/firestore";
+import {
+  isBenignPopupAuthError,
+  onAuthChange,
+  signInWithGoogle,
+  signOut,
+} from "@/lib/firebase/auth";
 import { db as getDb } from "@/lib/firebase/config";
 import { UserProfile } from "@/lib/types/user";
+import { DEMO_USER_ID, isDemoMode } from "@/lib/demo/config";
+import {
+  endDemoSession,
+  isDemoSessionActive,
+  startDemoSession,
+  subscribeToDemoSession,
+} from "@/lib/demo/demoStore";
+import { getDemoUser } from "@/lib/demo/demoUser";
 
 interface AuthContextType {
   user: User | null;
@@ -35,6 +48,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (isDemoMode) {
+      // Demo deployments: "signed in" once the visitor starts the demo; profile is live from the fake store.
+      let unsubscribeProfile: (() => void) | null = null;
+
+      const applySession = (active: boolean) => {
+        unsubscribeProfile?.();
+        unsubscribeProfile = null;
+
+        if (!active) {
+          setUser(null);
+          setUserProfile(null);
+          setLoading(false);
+          return;
+        }
+
+        setUser(getDemoUser());
+        unsubscribeProfile = onSnapshot(doc(getDb(), "users", DEMO_USER_ID), (snapshot) => {
+          setUserProfile(
+            snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as UserProfile) : null
+          );
+          setLoading(false);
+        });
+      };
+
+      applySession(isDemoSessionActive());
+      const unsubscribeSession = subscribeToDemoSession(applySession);
+
+      return () => {
+        unsubscribeSession();
+        unsubscribeProfile?.();
+      };
+    }
+
     console.log("AuthProvider: Mounting");
     const unsubscribe = onAuthChange(async (authUser) => {
       console.log("AuthProvider: Auth changed", authUser ? "User found" : "No user");
@@ -66,16 +112,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async () => {
+    if (isDemoMode) {
+      startDemoSession();
+      return;
+    }
+
     try {
-      const authUser = await signInWithGoogle();
+      await signInWithGoogle();
       // Profile will be updated by the onAuthChange listener
     } catch (error) {
-      console.error("Sign in error:", error);
+      if (!isBenignPopupAuthError(error)) {
+        console.error("Sign in error:", error);
+      }
       throw error;
     }
   };
 
   const logOut = async () => {
+    if (isDemoMode) {
+      endDemoSession();
+      return;
+    }
+
     try {
       await signOut();
       setUser(null);

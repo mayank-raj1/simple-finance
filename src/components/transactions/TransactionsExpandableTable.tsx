@@ -74,14 +74,14 @@ export function TransactionsExpandableTable({
         <DashboardTable>
             <thead>
               <DashboardTableHeadRow>
-                <th className="w-8 pb-2.5 pr-3 font-medium" />
-                <th className="pb-2.5 pr-4 font-medium">Merchant</th>
-                <th className="pb-2.5 pr-4 font-medium">Category</th>
-                <th className="hidden pb-2.5 pr-4 font-medium sm:table-cell">
+                <th className="w-8 pb-2 pr-3 font-medium" />
+                <th className="pb-2 pr-4 font-medium">Merchant</th>
+                <th className="pb-2 pr-4 font-medium">Category</th>
+                <th className="hidden pb-2 pr-4 font-medium sm:table-cell">
                   Date
                 </th>
-                <th className="pb-2.5 font-medium text-right">Amount</th>
-                <th className="w-8 pb-2.5 font-medium" />
+                <th className="pb-2 font-medium text-right">Amount</th>
+                <th className="w-8 pb-2 font-medium" />
               </DashboardTableHeadRow>
             </thead>
             <tbody>

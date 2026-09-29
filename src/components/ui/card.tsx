@@ -8,10 +8,10 @@ const cardVariants = cva(
   {
     variants: {
       variant: {
-        default: "rounded-xl bg-container shadow-border-xs py-6 gap-6",
-        summary: "rounded-xl bg-container shadow-border-xs p-4",
+        default: "dashboard-surface gap-4 py-4",
+        summary: "dashboard-surface-metric p-4",
         flat: "bg-transparent",
-        inset: "rounded-xl bg-container-inset p-4",
+        inset: "dashboard-surface-soft p-4",
         dashboard: "overflow-hidden dashboard-surface",
         "dashboard-soft": "overflow-hidden dashboard-surface-soft",
         "dashboard-metric": "overflow-hidden dashboard-surface-metric",
@@ -42,7 +42,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
+        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-1.5 px-4 sm:px-5 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-4",
         className
       )}
       {...props}
@@ -54,7 +54,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none font-semibold text-primary", className)}
+      className={cn("text-sm font-semibold leading-none text-primary", className)}
       {...props}
     />
   )
@@ -64,7 +64,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-secondary text-sm text-gray-400", className)}
+      className={cn("text-xs text-secondary text-gray-400", className)}
       {...props}
     />
   )
@@ -87,7 +87,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("px-6", className)}
+      className={cn("px-4 sm:px-5", className)}
       {...props}
     />
   )
@@ -97,7 +97,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex items-center px-6 [.border-t]:pt-6", className)}
+      className={cn("flex items-center px-4 sm:px-5 [.border-t]:pt-4", className)}
       {...props}
     />
   )
@@ -114,13 +114,13 @@ function SummaryCard({ title, value, trend, className, ...props }: SummaryCardPr
   return (
     <div
       className={cn(
-        "bg-container rounded-xl shadow-border-xs p-4",
+        "dashboard-surface-metric p-4",
         className
       )}
       {...props}
     >
-      <h4 className="text-gray-400 text-sm mb-1">{title}</h4>
-      <p className="text-xl font-semibold text-primary">{value}</p>
+      <h4 className="mb-1 text-[10px] uppercase tracking-[0.16em] text-gray-400">{title}</h4>
+      <p className="dashboard-metric-value text-2xl text-primary">{value}</p>
       {trend && <div className="mt-1">{trend}</div>}
     </div>
   )

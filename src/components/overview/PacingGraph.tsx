@@ -163,7 +163,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
     const previousMonthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1);
     const previousMonthLabel = previousMonthDate.toLocaleString("en-US", { month: "long" });
 
-    const currentSeriesColor = data?.summary.isOverBudget ? "#ef4444" : "#bef264";
+    const currentSeriesColor = data?.summary.isOverBudget ? "#e05c4a" : "#ffffff";
 
     const chartConfig = useMemo(
         () =>
@@ -178,11 +178,11 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                 },
                 previousCumulativeCents: {
                     label: "Last month total",
-                    color: "#9ca3af",
+                    color: "#9d9993",
                 },
                 limit: {
                     label: "Limit",
-                    color: "rgba(255,255,255,0.22)",
+                    color: "rgba(255,255,255,0.18)",
                 },
             }) satisfies ChartConfig,
         [currentSeriesColor]
@@ -190,11 +190,13 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
 
     const helperToneClass =
         data?.summary.helperTone === "negative"
-            ? "text-[#ef4444]"
+            ? "text-[color:var(--dashboard-negative)]"
             : data?.summary.helperTone === "positive"
-                ? "text-[#bef264]"
-                : "text-[#9ca3af]";
-    const headlineToneClass = data?.summary.isOverBudget ? "text-[#ef4444]" : "text-[#bef264]";
+                ? "text-[color:var(--dashboard-accent)]"
+                : "dashboard-text-muted";
+    const headlineToneClass = data?.summary.isOverBudget
+        ? "text-[color:var(--dashboard-negative)]"
+        : "text-[color:var(--dashboard-accent)]";
     const animatedTotalSpent = useAnimatedValue(data?.summary.totalSpentCents ?? 0, {
         duration: 1100,
     });
@@ -271,7 +273,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                 <div>
                     <DashboardSectionHeader eyebrow="Monthly Pacing" className="mb-2" />
                     <p
-                        className={`text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl ${headlineToneClass}`}
+                        className={`dashboard-metric-value text-5xl leading-none sm:text-6xl lg:text-7xl ${headlineToneClass}`}
                     >
                         {formatWholeCurrency(animatedTotalSpent)}
                     </p>
@@ -285,7 +287,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                     )}
                 </div>
                 <DashboardSurface
-                    className="text-left text-sm dashboard-text-muted lg:text-right"
+                    className="text-left text-xs dashboard-text-muted lg:text-right"
                     padding="sm"
                     variant="soft"
                 >
@@ -299,7 +301,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                         </span>
                         {data.hasPreviousMonthData && (
                             <span className="inline-flex items-center gap-2">
-                                <span className="h-px w-5 border-t-2 border-dashed border-[#9ca3af]/80" />
+                                <span className="h-px w-5 border-t-2 border-dashed border-[#9d9993]/80" />
                                 {previousMonthLabel}
                             </span>
                         )}
@@ -342,7 +344,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                         tickLine={false}
                         minTickGap={26}
                         tickMargin={10}
-                        tick={{ fill: "#9ca3af", fontSize: 11 }}
+                        tick={{ fill: "#9d9993", fontSize: 11 }}
                     />
                     <YAxis hide domain={[0, data.yAxisMaxCents]} />
 
@@ -355,7 +357,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                             label={{
                                 value: `${formatWholeCurrency(data.summary.budgetLimitCents)} Limit`,
                                 position: "insideTopLeft",
-                                fill: "#9ca3af",
+                                fill: "#9d9993",
                                 fontSize: 11,
                             }}
                         />
@@ -440,7 +442,7 @@ export function PacingGraph({ monthDate }: PacingGraphProps) {
                                 x={activePoint.dayLabel}
                                 y={activePoint.previousCumulativeCents}
                                 r={5}
-                                fill="#9ca3af"
+                                fill="#9d9993"
                                 stroke="#f8fafc"
                                 strokeWidth={2}
                                 ifOverflow="extendDomain"

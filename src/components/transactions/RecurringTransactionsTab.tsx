@@ -441,7 +441,7 @@ export function RecurringTransactionsTabContent({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="recurring-tab">
       <DashboardToolbar className="lg:items-center">
         <DashboardSurface
           className="flex-row items-center gap-3 rounded-2xl"

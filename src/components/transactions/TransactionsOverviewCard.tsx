@@ -172,33 +172,33 @@ export function TransactionsOverviewCard({
 
         <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-0">
           <div className="flex-1 space-y-1">
-            <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-white/35">
+            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">
               Income
             </p>
             <SummaryValue
               amount={summary.income}
-              className="text-3xl font-bold tracking-tight text-white tabular-nums"
+              className="dashboard-metric-value text-4xl leading-none text-white"
             />
           </div>
           <GradientDivider />
           <div className="flex-1 space-y-1 sm:pl-6">
-            <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-white/35">
+            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">
               Expenses
             </p>
             <SummaryValue
               amount={summary.expenses}
-              className="text-3xl font-bold tracking-tight text-white tabular-nums"
+              className="dashboard-metric-value text-4xl leading-none text-white"
             />
           </div>
           <GradientDivider />
           <div className="flex-1 space-y-1 sm:pl-6">
-            <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-white/35">
+            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">
               Net
             </p>
             <SummaryValue
               amount={summary.netSavings}
-              className={`text-3xl font-bold tracking-tight tabular-nums ${
-                summary.netSavings < 0 ? "text-red-400" : "text-emerald-400"
+              className={`dashboard-metric-value text-4xl leading-none ${
+                summary.netSavings < 0 ? "text-[color:var(--dashboard-negative)]" : "text-[color:var(--dashboard-positive)]"
               }`}
             />
           </div>
@@ -207,7 +207,7 @@ export function TransactionsOverviewCard({
         <div className="mt-5 space-y-2.5">
           {hasSegments ? (
             <>
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/[0.04]">
                 {overviewSegments.map((segment, index) => (
                   <Tooltip key={segment.name}>
                     <TooltipTrigger asChild>

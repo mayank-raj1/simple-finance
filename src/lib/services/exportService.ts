@@ -1,4 +1,4 @@
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/firebase/firestore";
 import { getCategories } from "./categoryService";
 import { getRules } from "./ruleService";
 import { getTags } from "./tagService";

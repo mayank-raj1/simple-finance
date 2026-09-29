@@ -7,11 +7,26 @@ import {
   reauthenticateWithPopup,
   User,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "@/lib/firebase/firestore";
 import { auth, db } from "./config";
 import { seedDefaultCategories } from "../services/categoryService";
+import { DEMO_DISABLED_MESSAGE, isDemoMode } from "@/lib/demo/config";
 
 const googleProvider = new GoogleAuthProvider();
+const BENIGN_POPUP_AUTH_ERROR_CODES = new Set([
+  "auth/cancelled-popup-request",
+  "auth/popup-closed-by-user",
+]);
+
+export function isBenignPopupAuthError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { code?: unknown }).code === "string" &&
+    BENIGN_POPUP_AUTH_ERROR_CODES.has((error as { code: string }).code)
+  );
+}
 
 export async function signInWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth(), googleProvider);
@@ -55,6 +70,10 @@ export async function signOut(): Promise<void> {
 }
 
 export async function deleteCurrentAccount(): Promise<void> {
+  if (isDemoMode) {
+    throw new Error(DEMO_DISABLED_MESSAGE);
+  }
+
   const currentUser = auth().currentUser;
 
   if (!currentUser) {

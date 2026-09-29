@@ -24,34 +24,40 @@ export function TransactionsTabContent({
 
   return (
     <div className="min-w-0 space-y-5">
-      <TransactionsOverviewCard
-        loading={loading}
-        monthOptions={state.monthOptions}
-        onMonthChange={state.setSelectedMonthKey}
-        overviewSegments={state.overviewSegments}
-        selectedMonthKey={state.selectedMonthKey}
-        summary={state.summary}
-      />
+      <div data-tour="transactions-overview">
+        <TransactionsOverviewCard
+          loading={loading}
+          monthOptions={state.monthOptions}
+          onMonthChange={state.setSelectedMonthKey}
+          overviewSegments={state.overviewSegments}
+          selectedMonthKey={state.selectedMonthKey}
+          summary={state.summary}
+        />
+      </div>
 
-      <TransactionsToolbar
-        activeFilterCount={activeFilterCount}
-        categories={state.categories}
-        filterCategories={state.filterCategories}
-        filterType={state.filterType}
-        onClearFilters={state.clearFilters}
-        onSearchChange={state.setSearch}
-        onToggleCategory={state.toggleCategoryFilter}
-        onTypeChange={state.setFilterType}
-        search={state.search}
-      />
+      <div data-tour="transactions-toolbar">
+        <TransactionsToolbar
+          activeFilterCount={activeFilterCount}
+          categories={state.categories}
+          filterCategories={state.filterCategories}
+          filterType={state.filterType}
+          onClearFilters={state.clearFilters}
+          onSearchChange={state.setSearch}
+          onToggleCategory={state.toggleCategoryFilter}
+          onTypeChange={state.setFilterType}
+          search={state.search}
+        />
+      </div>
 
-      <TransactionsExpandableTable
-        filteredTransactions={state.filteredTransactions}
-        loading={loading}
-        onDeleteTransaction={onDeleteTransaction}
-        tagsById={tagsById}
-        transactions={state.transactions}
-      />
+      <div data-tour="transactions-table">
+        <TransactionsExpandableTable
+          filteredTransactions={state.filteredTransactions}
+          loading={loading}
+          onDeleteTransaction={onDeleteTransaction}
+          tagsById={tagsById}
+          transactions={state.transactions}
+        />
+      </div>
     </div>
   );
 }

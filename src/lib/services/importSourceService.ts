@@ -9,7 +9,7 @@ import {
   serverTimestamp,
   orderBy,
   query,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import { ImportSource, ImportSourceFormData } from "../types/income";
 import { ParsedTransaction } from "../types/import";

@@ -2,6 +2,7 @@ import { Timestamp } from "firebase/firestore";
 
 export type CategoryClassification = "income" | "expense";
 export type CategoryType = "fixed" | "variable" | "financial" | "income" | "other";
+export type BudgetRole = "need" | "want" | "saving" | "income" | "ignore";
 
 export interface Category {
   id: string;
@@ -10,6 +11,7 @@ export interface Category {
   icon: string;
   classification: CategoryClassification;
   type: CategoryType;
+  budgetRole?: BudgetRole;
   parentId?: string; // For subcategories (max 2 levels)
   budgetAmount: number; // In cents
   isActive: boolean;
@@ -25,6 +27,7 @@ export interface CategoryFormData {
   icon: string;
   classification: CategoryClassification;
   type: CategoryType;
+  budgetRole?: BudgetRole;
   parentId?: string;
   budgetAmount?: number; // In dollars when entered via UI
   isActive?: boolean;

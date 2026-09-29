@@ -8,7 +8,7 @@ import {
   query,
   orderBy,
   serverTimestamp,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import { Tag, TagFormData } from "../types/tag";
 

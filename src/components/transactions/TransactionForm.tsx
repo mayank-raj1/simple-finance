@@ -71,6 +71,7 @@ export function TransactionForm({
   const quickCategoryInitialData: Partial<CategoryFormData> = {
     type: formData.type === "income" ? "income" : "variable",
     classification: formData.type === "income" ? "income" : "expense",
+    budgetRole: formData.type === "income" ? "income" : "want",
     budgetAmount: 0,
     isActive: true,
   };

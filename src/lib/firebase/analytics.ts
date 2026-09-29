@@ -7,6 +7,7 @@ import {
 } from "firebase/analytics";
 import getApp from "./config";
 import { APP_VERSION } from "@/lib/appInfo";
+import { isDemoMode } from "@/lib/demo/config";
 
 type FirebaseAnalyticsEventParams = Record<
   string,
@@ -18,6 +19,7 @@ let analyticsPromise: Promise<Analytics | null> | null = null;
 function canUseAnalytics(): boolean {
   return (
     typeof window !== "undefined" &&
+    !isDemoMode &&
     Boolean(process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID)
   );
 }

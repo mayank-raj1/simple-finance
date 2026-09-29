@@ -6,7 +6,7 @@ import {
   deleteDoc,
   collection,
   serverTimestamp,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "../firebase/config";
 import { MonthlyIncome, MonthlyIncomeFormData } from "../types/income";
 

@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { DATE_FORMATS, SUPPORTED_CURRENCIES } from '@/lib/types/user';
 import { cn } from '@/lib/utils';
 import { isNavItemActive, overflowNavItems } from '@/lib/navigation';
+import { isDemoMode } from "@/lib/demo/config";
 
 interface DashboardOverflowPanelProps {
   pathname: string;
@@ -139,7 +140,7 @@ export function DashboardOverflowPanel({
         }}
       >
         <LogOut className="mr-2 h-4 w-4" />
-        Log out
+        {isDemoMode ? "Exit demo" : "Log out"}
       </Button>
     </div>
   );

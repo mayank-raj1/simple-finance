@@ -24,28 +24,34 @@ export function BudgetSummary({ budget }: BudgetSummaryProps) {
           <BudgetProgressBar utilization={budget.overallUtilization} />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <p className="text-xs text-muted-foreground">Income</p>
-            <p className="font-semibold">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Income</p>
+            <p className="dashboard-metric-value mt-1 text-2xl text-white">
               <MoneyDisplay amount={budget.income} />
             </p>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Budgeted</p>
-            <p className="font-semibold">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Budgeted</p>
+            <p className="dashboard-metric-value mt-1 text-2xl text-white">
               <MoneyDisplay amount={budget.totalBudgeted} />
             </p>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Spent</p>
-            <p className="font-semibold">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Spent</p>
+            <p className="dashboard-metric-value mt-1 text-2xl text-white">
               <MoneyDisplay amount={budget.totalSpent} />
             </p>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Remaining</p>
-            <p className={budget.remaining >= 0 ? "font-semibold text-success" : "font-semibold text-danger"}>
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Remaining</p>
+            <p
+              className={
+                budget.remaining >= 0
+                  ? "dashboard-metric-value mt-1 text-2xl text-success"
+                  : "dashboard-metric-value mt-1 text-2xl text-danger"
+              }
+            >
               <MoneyDisplay amount={budget.remaining} />
             </p>
           </div>

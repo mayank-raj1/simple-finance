@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/lib/hooks/useCategories";
 import { useTransactions } from "@/lib/hooks/useTransactions";
+import { getBudgetPlan } from "@/lib/services/budgetPlanService";
+import type { BudgetPlan } from "@/lib/types/budget";
 import type { Category } from "@/lib/types/category";
 import type { Transaction } from "@/lib/types/transaction";
 import {
@@ -49,6 +52,7 @@ export interface TransactionsScreenState {
 }
 
 export function useTransactionsScreenState(): TransactionsScreenState {
+  const { user } = useAuth();
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
@@ -57,6 +61,7 @@ export function useTransactionsScreenState(): TransactionsScreenState {
   const [filterType, setFilterType] = useState<Transaction["type"] | null>(
     null
   );
+  const [budgetPlan, setBudgetPlan] = useState<BudgetPlan | null>(null);
 
   const monthOptions = useMemo(() => {
     const currentMonth = new Date(
@@ -99,9 +104,32 @@ export function useTransactionsScreenState(): TransactionsScreenState {
   );
   const { categories, loading: categoriesLoading } = useCategories();
 
+  useEffect(() => {
+    let active = true;
+    const loadPlan = user
+      ? getBudgetPlan(user.uid, selectedMonthKey)
+      : Promise.resolve(null);
+
+    loadPlan
+      .then((plan) => {
+        if (active) {
+          setBudgetPlan(plan);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setBudgetPlan(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedMonthKey, user]);
+
   const expenseBudgetLimit = useMemo(
-    () => calculateExpenseBudgetLimit(categories),
-    [categories]
+    () => calculateExpenseBudgetLimit(categories, budgetPlan),
+    [budgetPlan, categories]
   );
 
   const summary = useMemo(

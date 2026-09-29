@@ -9,11 +9,18 @@ interface BudgetProgressBarProps {
 export function BudgetProgressBar({ utilization }: BudgetProgressBarProps) {
   const percent = Math.min(utilization * 100, 200);
   const colorClass =
-    utilization > 1 ? "bg-red-500" : utilization >= 0.7 ? "bg-amber-500" : "bg-green-500";
+    utilization > 1
+      ? "bg-[color:var(--dashboard-negative)]"
+      : utilization >= 0.7
+        ? "bg-[color:var(--dashboard-warning)]"
+        : "bg-[color:var(--dashboard-positive)]";
 
   return (
-    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-      <div className={cn("h-full transition-all", colorClass)} style={{ width: `${percent}%` }} />
+    <div className="h-1.5 w-full overflow-hidden rounded-full border border-white/[0.05] bg-white/[0.06]">
+      <div
+        className={cn("h-full rounded-full transition-all duration-700", colorClass)}
+        style={{ width: `${percent}%` }}
+      />
     </div>
   );
 }

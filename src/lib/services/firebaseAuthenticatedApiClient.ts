@@ -1,4 +1,5 @@
 import { auth } from "@/lib/firebase/config";
+import { isDemoMode } from "@/lib/demo/config";
 
 export const SESSION_EXPIRED_MESSAGE = "Session expired. Please sign in again.";
 
@@ -39,6 +40,12 @@ export async function fetchWithFirebaseAuth(
   input: RequestInfo | URL,
   init: RequestInit = {}
 ): Promise<Response> {
+  if (isDemoMode) {
+    // Demo deployments answer API calls in the browser against demo data.
+    const { handleDemoApiRequest } = await import("@/lib/demo/demoApi");
+    return handleDemoApiRequest(input, init);
+  }
+
   const response = await sendAuthenticatedRequest(input, init, false);
   if (response.status !== 401) {
     return response;

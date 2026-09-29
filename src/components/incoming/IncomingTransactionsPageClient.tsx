@@ -177,7 +177,7 @@ export function IncomingTransactionsPageClient() {
   const checking = loading || showingInitialSkeleton || (items.length === 0 && sharedSummary.processing > 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="incoming-page">
       <IncomingReviewPageHeader checking={checking} onCheckAgain={() => void handleCheckAgain()} />
 
       {items.length === 0 && !checking ? (

@@ -393,7 +393,7 @@ export default function ImportPage() {
         <p className="text-gray-400 mt-2">Upload a CSV file to import transactions</p>
       </div>
 
-      <div className="mb-8">
+      <div className="mb-8" data-tour="import-steps">
         <div className="flex items-center gap-4">
           {[
             { key: "source", label: "Source", num: 1 },
@@ -430,7 +430,11 @@ export default function ImportPage() {
         </div>
       )}
 
-      {step === "source" && <ImportSourceSelector onSelect={handleSourceSelect} />}
+      {step === "source" && (
+        <div data-tour="import-source">
+          <ImportSourceSelector onSelect={handleSourceSelect} />
+        </div>
+      )}
 
       {step === "upload" && (
         <div className="space-y-4">

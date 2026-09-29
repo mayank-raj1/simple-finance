@@ -51,12 +51,12 @@ export function DashboardFloatingNavSurface({
   return (
     <DashboardFloatingNavCapsule
       className={cn(
-        'flex w-full max-w-[calc(100vw-1.5rem)] items-center gap-2 p-2.5 sm:w-auto sm:max-w-none',
+        'flex w-full max-w-[calc(100vw-1.5rem)] items-center gap-1.5 p-2 sm:w-auto sm:max-w-none',
         className
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">{tabs}</div>
-      <div className="mx-0.5 h-8 w-px shrink-0 bg-white/[0.08]" />
+      <div className="mx-0.5 h-7 w-px shrink-0 bg-white/[0.08]" />
       <div className="shrink-0">{profileTrigger}</div>
     </DashboardFloatingNavCapsule>
   );
@@ -69,7 +69,7 @@ export function DashboardFloatingNavCapsule({
   return (
     <div
       className={cn(
-        'rounded-full border border-white/[0.06] bg-black/60 shadow-[0_8px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl dashboard-surface',
+        'rounded-2xl border border-white/[0.10] bg-[#171614]/80 shadow-[0_10px_28px_rgba(0,0,0,0.48)] backdrop-blur-xl dashboard-surface',
         className
       )}
     >
@@ -112,15 +112,15 @@ export function FloatingNavItem({
   );
 
   const classes = cn(
-    'flex min-w-0 items-center rounded-full text-sm transition-[width,padding,background-color,color,box-shadow] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+    'flex min-w-0 items-center rounded-xl text-sm transition-[width,padding,background-color,color,box-shadow,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dashboard-accent)]/50',
     mobileShowLabelWhenActive
       ? showMobileLabel
-        ? 'h-11 max-w-full flex-none justify-start gap-2 px-3.5 py-0'
-        : 'h-11 w-11 flex-none justify-center px-0 py-0'
-      : 'flex-1 justify-center gap-2 px-3.5 py-2.5 sm:flex-none sm:px-5',
+        ? 'h-10 max-w-full flex-none justify-start gap-2 px-3 py-0'
+        : 'h-10 w-10 flex-none justify-center px-0 py-0'
+      : 'flex-1 justify-center gap-2 px-3 py-2 sm:flex-none sm:px-4',
     isActive
-      ? 'bg-white text-black font-semibold shadow-[0_0_0_2px_rgba(255,255,255,1),0_0_0_4px_rgba(6,174,212,0.4)]'
-      : 'text-[#888888] font-medium hover:bg-white/5 hover:text-[#cccccc]',
+      ? 'bg-white text-black font-semibold shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_10px_22px_rgba(255,255,255,0.10)]'
+      : 'text-[#9d9993] font-medium hover:bg-white/[0.06] hover:text-[#edeae4]',
     className
   );
 
@@ -166,16 +166,16 @@ export const FloatingNavProfileTrigger = forwardRef<
       ref={ref}
       type={type}
       className={cn(
-        'rounded-full transition-all outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+        'rounded-xl transition-all outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dashboard-accent)]/50',
         compact
           ? cn(
-              'flex h-[55px] w-[55px] items-center justify-center p-0',
+              'flex h-12 w-12 items-center justify-center p-0',
               isActive
                 ? 'shadow-[0_0_0_6px_rgba(255,255,255,0.06)]'
                 : 'hover:shadow-[0_0_0_4px_rgba(255,255,255,0.04)]'
             )
           : cn(
-              'flex items-center gap-3 py-1.5 pl-1.5 pr-4',
+              'flex items-center gap-3 py-1.5 pl-1.5 pr-3',
               isActive ? 'bg-white/10' : 'hover:bg-white/[0.06]'
             ),
         className

@@ -11,7 +11,7 @@ import {
   Timestamp,
   updateDoc,
   where,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "@/lib/firebase/config";
 import { getCategory } from "@/lib/services/categoryService";
 import {

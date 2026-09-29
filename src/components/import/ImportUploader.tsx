@@ -4,8 +4,11 @@ import { useState, useRef, ChangeEvent, DragEvent } from "react";
 import { parseCSV } from "@/lib/utils/csvParser";
 import { ParsedTransaction } from "@/lib/types/import";
 import { Card, CardContent } from "@/components/ui/card";
-import { Upload, FileText, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Upload, FileText, Loader2, Sparkles, Download } from "lucide-react";
 import { toast } from "sonner";
+import { isDemoMode } from "@/lib/demo/config";
+import { createDemoSampleCsvFile, downloadDemoSampleCsv } from "@/lib/demo/sampleCsv";
 
 interface ImportUploaderProps {
   onParse: (transactions: ParsedTransaction[]) => void | Promise<void>;
@@ -127,6 +130,35 @@ export function ImportUploader({
   return (
     <Card>
       <CardContent>
+        {isDemoMode && (
+          <div
+            data-tour="import-sample"
+            className="mb-4 flex flex-col gap-3 rounded-lg border border-emerald-300/25 bg-emerald-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-200" />
+              <div>
+                <p className="text-sm font-medium text-emerald-50">Try it with a sample statement</p>
+                <p className="mt-1 text-sm text-emerald-50/70">
+                  14 recent card transactions with messy bank descriptions. Watch the AI clean them up.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => handleFile(createDemoSampleCsvFile())}
+              >
+                Use sample statement
+              </Button>
+              <Button size="sm" variant="outline" onClick={downloadDemoSampleCsv}>
+                <Download className="h-4 w-4" />
+                CSV
+              </Button>
+            </div>
+          </div>
+        )}
         <div
           onClick={handleClick}
           onDragEnter={handleDragEnter}

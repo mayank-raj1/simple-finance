@@ -10,6 +10,8 @@ import { DashboardFloatingNav } from '@/components/layout/DashboardFloatingNav';
 import { DashboardOverflowMenu } from '@/components/layout/DashboardOverflowMenu';
 import { IntegratedChatSidebar } from '@/components/layout/IntegratedChatSidebar';
 import { Button } from '@/components/ui/button';
+import { DemoBar } from '@/components/demo/DemoBar';
+import { isDemoMode } from '@/lib/demo/config';
 
 export default function DashboardLayout({
   children,
@@ -73,10 +75,11 @@ export default function DashboardLayout({
             className="flex-1 overflow-y-auto pb-[var(--dashboard-shell-bottom-offset-mobile)] lg:pb-[var(--dashboard-shell-bottom-offset-desktop)]"
           >
             <div
-              className={`mx-auto w-full px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-5 sm:pb-6 sm:pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:px-10 lg:py-6 ${
-                shellPolicy.contentWidth === 'workspace' ? 'max-w-none' : 'max-w-5xl'
+              className={`mx-auto w-full px-3 pb-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-5 sm:pb-5 sm:pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-8 lg:py-5 ${
+                shellPolicy.contentWidth === 'workspace' ? 'max-w-none' : 'max-w-[1400px]'
               }`}
             >
+              {isDemoMode ? <DemoBar /> : null}
               {children}
             </div>
           </main>

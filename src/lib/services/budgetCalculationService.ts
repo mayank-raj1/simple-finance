@@ -1,6 +1,10 @@
-import { Category } from "../types/category";
-import { Transaction } from "../types/transaction";
-import { BudgetCalculationResult, BudgetCategoryCalculation } from "../types/budget";
+import type { Category } from "../types/category";
+import type { Transaction } from "../types/transaction";
+import type {
+  BudgetCalculationResult,
+  BudgetCategoryCalculation,
+  BudgetPlan,
+} from "../types/budget";
 
 function toMonthKey(date: Date): string {
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
@@ -9,9 +13,13 @@ function toMonthKey(date: Date): string {
 
 function calculateCategoryUtilization(
   category: Category,
-  spent: number
+  spent: number,
+  planTargets?: Map<string, number>
 ): BudgetCategoryCalculation {
-  const budgeted = Math.max(0, category.budgetAmount || 0);
+  const budgeted = Math.max(
+    0,
+    planTargets?.get(category.id) ?? category.budgetAmount ?? 0
+  );
   const utilization = budgeted > 0 ? spent / budgeted : 0;
 
   return {
@@ -27,10 +35,19 @@ export function calculateBudgetForMonth(
   monthDate: Date,
   categories: Category[],
   transactions: Transaction[],
-  monthlyIncome: number
+  monthlyIncome: number,
+  budgetPlan?: Pick<BudgetPlan, "categoryTargets"> | null
 ): BudgetCalculationResult {
   const monthKey = toMonthKey(monthDate);
   const categorySpendMap = new Map<string, number>();
+  const planTargets = budgetPlan
+    ? new Map(
+        budgetPlan.categoryTargets.map((target) => [
+          target.categoryId,
+          target.recommendedAmount,
+        ])
+      )
+    : undefined;
   let totalSpent = 0;
 
   for (const transaction of transactions) {
@@ -49,7 +66,11 @@ export function calculateBudgetForMonth(
 
   const activeCategories = categories.filter((category) => category.isActive);
   const calculations = activeCategories.map((category) =>
-    calculateCategoryUtilization(category, categorySpendMap.get(category.id) || 0)
+    calculateCategoryUtilization(
+      category,
+      categorySpendMap.get(category.id) || 0,
+      planTargets
+    )
   );
 
   const grouped = {

@@ -1,6 +1,8 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { Auth, getAuth } from "firebase/auth";
 import { Firestore, getFirestore } from "firebase/firestore";
+import { isDemoMode } from "@/lib/demo/config";
+import { getDemoFirestore } from "@/lib/demo/demoStore";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -30,6 +32,10 @@ function getApp(): FirebaseApp {
 }
 
 function getAuthInstance(): Auth {
+  if (isDemoMode) {
+    // Demo deployments never initialise Firebase; demo auth lives in AuthContext.
+    throw new Error("Firebase Auth is not available in demo mode.");
+  }
   if (!auth) {
     auth = getAuth(getApp());
   }
@@ -37,6 +43,10 @@ function getAuthInstance(): Auth {
 }
 
 function getDbInstance(): Firestore {
+  if (isDemoMode) {
+    // In-browser fake Firestore seeded with demo data (see src/lib/demo).
+    return getDemoFirestore() as unknown as Firestore;
+  }
   if (!db) {
     db = getFirestore(getApp());
   }

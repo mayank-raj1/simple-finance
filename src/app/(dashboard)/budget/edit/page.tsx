@@ -13,7 +13,9 @@ import Link from "next/link";
 type DraftMap = Record<string, number>;
 
 export default function BudgetEditPage() {
-  const { budget, month, setMonth, loading, saveBudgetAmounts } = useBudget();
+  const { budget, month, setMonth, loading, saveBudgetAmounts } = useBudget(undefined, {
+    useSavedPlanTargets: false,
+  });
   const [draft, setDraft] = useState<DraftMap>({});
   const [saving, setSaving] = useState(false);
 
@@ -59,7 +61,7 @@ export default function BudgetEditPage() {
   if (loading || !budget) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Edit Budget" description="Adjust category allocations" />
+        <PageHeader title="Budget Defaults" description="Manual fallback category targets" />
         <div className="flex items-center justify-center py-20">
           <div className="h-8 w-8 rounded-full border-b-2 border-primary animate-spin" />
         </div>
@@ -70,20 +72,20 @@ export default function BudgetEditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Edit Budget"
-        description="Set monthly category budgets"
+        title="Budget Defaults"
+        description="Set manual category defaults used when no monthly plan is saved"
         actions={<MonthSelector value={month} onChange={setMonth} />}
       />
 
       {showIncomeWarning && (
         <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
-          Total planned budget exceeds this month&apos;s income.
+          Total default budget exceeds this month&apos;s income.
         </div>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle>Category Budget Amounts</CardTitle>
+          <CardTitle>Manual Category Defaults</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {allEditable.map((item) => (
@@ -102,7 +104,7 @@ export default function BudgetEditPage() {
           <Link href="/budget">Cancel</Link>
         </Button>
         <Button onClick={handleSave} disabled={saving}>
-          {saving ? "Saving..." : "Save Budget"}
+          {saving ? "Saving..." : "Save Defaults"}
         </Button>
       </div>
     </div>

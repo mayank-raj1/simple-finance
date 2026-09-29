@@ -8,7 +8,7 @@ describe("dashboard UI variants", () => {
   it("exposes dashboard button variants", () => {
     expect(buttonVariants({ variant: "dashboard-pill" })).toContain("dashboard-pill");
     expect(buttonVariants({ variant: "dashboard-pill-subtle" })).toContain("dashboard-pill-subtle");
-    expect(buttonVariants({ variant: "dashboard-pill-icon" })).toContain("size-10");
+    expect(buttonVariants({ variant: "dashboard-pill-icon" })).toContain("size-9");
   });
 
   it("exposes dashboard card variants", () => {
@@ -19,13 +19,13 @@ describe("dashboard UI variants", () => {
 
   it("exposes dashboard badge variants", () => {
     expect(badgeVariants({ variant: "dashboard-neutral" })).toContain("border-white/10");
-    expect(badgeVariants({ variant: "dashboard-positive" })).toContain("emerald");
-    expect(badgeVariants({ variant: "dashboard-critical" })).toContain("red");
+    expect(badgeVariants({ variant: "dashboard-positive" })).toContain("dashboard-positive");
+    expect(badgeVariants({ variant: "dashboard-critical" })).toContain("dashboard-negative");
   });
 
   it("exposes dashboard select variants", () => {
     expect(selectTriggerVariants({ variant: "dashboard" })).toContain("dashboard-pill");
-    expect(selectContentVariants({ variant: "dashboard" })).toContain("bg-[#111317]");
-    expect(selectItemVariants({ variant: "dashboard" })).toContain("focus:bg-white/[0.06]");
+    expect(selectContentVariants({ variant: "dashboard" })).toContain("bg-[#1c1b19]/95");
+    expect(selectItemVariants({ variant: "dashboard" })).toContain("focus:bg-white/[0.075]");
   });
 });

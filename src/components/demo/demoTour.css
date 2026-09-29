@@ -1,0 +1,105 @@
+/* Driver.js theme for the demo tour, matched to the dark dashboard design system. */
+.driver-popover.sf-demo-tour {
+  font-family: var(--font-inter, "Inter"), system-ui, sans-serif;
+  background: rgba(24, 23, 21, 0.97);
+  color: #f5f5f4;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  padding: 18px 18px 14px;
+  max-width: min(360px, calc(100vw - 32px));
+  backdrop-filter: blur(16px);
+}
+
+.driver-popover.sf-demo-tour .driver-popover-title {
+  font-family: var(--font-dm-serif, "DM Serif Display"), serif;
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-description {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.driver-popover.sf-demo-tour .driver-popover-description b {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-footer {
+  margin-top: 16px;
+  align-items: center;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-progress-text {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.driver-popover.sf-demo-tour .driver-popover-navigation-btns {
+  gap: 6px;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-footer button {
+  text-shadow: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-footer button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-footer .driver-popover-next-btn {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #10100f;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-footer .driver-popover-next-btn:hover {
+  background: rgba(255, 255, 255, 0.88);
+  color: #10100f;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-footer .driver-popover-btn-disabled {
+  opacity: 0.35;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-close-btn {
+  color: rgba(255, 255, 255, 0.45);
+  top: 6px;
+  right: 6px;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-close-btn:hover {
+  color: #ffffff;
+}
+
+.driver-popover.sf-demo-tour .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: rgba(24, 23, 21, 0.97);
+}
+.driver-popover.sf-demo-tour .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: rgba(24, 23, 21, 0.97);
+}
+.driver-popover.sf-demo-tour .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: rgba(24, 23, 21, 0.97);
+}
+.driver-popover.sf-demo-tour .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: rgba(24, 23, 21, 0.97);
+}
+

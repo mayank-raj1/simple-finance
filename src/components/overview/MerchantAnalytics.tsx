@@ -93,6 +93,10 @@ export function MerchantAnalytics({ monthDate }: MerchantAnalyticsProps) {
         };
       });
   }, [transactions]);
+  const maxMerchantSpend = Math.max(
+    ...merchants.map((merchant) => merchant.totalSpentCents),
+    1
+  );
 
   if (loading) {
     return (
@@ -114,7 +118,7 @@ export function MerchantAnalytics({ monthDate }: MerchantAnalyticsProps) {
         ) : (
           <TooltipProvider delayDuration={120}>
             <div>
-              <div className="dashboard-table-head grid grid-cols-[40px_minmax(0,1fr)_auto_20px] items-center gap-3 border-b border-white/[0.06] pb-2">
+              <div className="dashboard-table-head grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.08] pb-2">
                 <span />
                 <span>Merchant</span>
                 <span className="text-right">Total</span>
@@ -123,14 +127,21 @@ export function MerchantAnalytics({ monthDate }: MerchantAnalyticsProps) {
               {merchants.map((merchant, index) => (
                 <div
                   key={merchant.name}
-                  className={`dashboard-row-reveal grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 px-1 py-2.5 transition-colors duration-200 hover:bg-white/[0.025] ${
+                  className={`dashboard-row-reveal relative grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-[color:var(--dashboard-row-hover)] ${
                     index > 0 ? "border-t border-white/[0.06]" : ""
                   }`}
                   style={{
                     animationDelay: `${index * 35}ms`,
                   }}
                 >
-                  <span className="w-8 shrink-0 text-xs tabular-nums dashboard-text-muted">
+                  <div
+                    className="pointer-events-none absolute bottom-0 left-[46px] h-1 rounded-full opacity-80"
+                    style={{
+                      width: `${Math.max((merchant.totalSpentCents / maxMerchantSpend) * 70, 8)}%`,
+                      backgroundColor: merchant.categoryColor,
+                    }}
+                  />
+                  <span className="w-7 shrink-0 text-xs tabular-nums dashboard-text-muted">
                     {String(merchant.rank).padStart(2, "0")}
                   </span>
                   <div className="min-w-0">
@@ -164,7 +175,7 @@ export function MerchantAnalytics({ monthDate }: MerchantAnalyticsProps) {
                       </span>
                     </div>
                   </div>
-                  <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-white">
+                  <span className="dashboard-money shrink-0 text-right text-sm font-semibold text-white">
                     {formatMoney(merchant.totalSpentCents, "USD")}
                   </span>
                 </div>

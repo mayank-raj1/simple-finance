@@ -7,7 +7,7 @@ import {
   query,
   orderBy,
   onSnapshot,
-} from "firebase/firestore";
+} from "@/lib/firebase/firestore";
 import { db as getDb } from "@/lib/firebase/config";
 import {
   createRule,
