@@ -92,6 +92,14 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 ---
 
 
+## Vercel Web Analytics
+
+The root layout includes `Analytics` from `@vercel/analytics/next` to track page
+views and client-side navigation, following the [Next.js App Router setup](https://vercel.com/docs/analytics/quickstart).
+Enable **Web Analytics** in the demo project's Vercel dashboard, then deploy this
+branch with `NEXT_PUBLIC_DEMO_MODE=true`. Visit the deployed demo and check the
+Analytics dashboard to confirm events arrive. No analytics API key is required.
+
 ## 🧾 Application Logging
 
 Server-side application logs are written to Firestore through the Firebase Admin SDK. Log events are stored in the top-level `eventLogs` collection.
